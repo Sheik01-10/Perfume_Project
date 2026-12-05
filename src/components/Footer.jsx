@@ -18,6 +18,8 @@ const CURRENT_YEAR = new Date().getFullYear();
 const QUICK_LINKS = [
   { label: 'Home', to: '/' },
   { label: 'Shop', to: '/shop' },
+  { label: 'AI Studio', to: '/ai-studio' },
+  { label: 'My Dashboard', to: '/dashboard' },
   { label: 'About Us', to: '/about' },
   { label: 'Contact Us', to: '/contact' },
 ];
@@ -176,7 +178,7 @@ export const Footer = memo(() => {
                   height={512}
                   loading="lazy"
                   decoding="async"
-                  className="h-11 w-auto object-contain select-none group-hover:brightness-110 transition-all duration-300"
+                  className="h-11 w-auto object-contain select-none transition-opacity duration-300 group-hover:opacity-90"
                 />
               </picture>
               <div>
@@ -208,7 +210,7 @@ export const Footer = memo(() => {
                     rel={social.external ? 'noopener noreferrer' : undefined}
                     aria-label={social.ariaLabel}
                     title={social.name}
-                    className="w-9 h-9 rounded-full border border-ivory/15 bg-charcoal-light/60 text-ivory/80 hover:text-gold hover:border-gold hover:bg-gold/10 flex items-center justify-center transform-gpu hover:-translate-y-0.5 transition-all duration-300"
+                    className="w-9 h-9 rounded-full border border-ivory/15 bg-charcoal-light/60 text-ivory/80 hover:text-gold hover:border-gold hover:bg-gold/10 flex items-center justify-center transform-gpu hover:-translate-y-0.5 transition-[transform,color,border-color,background-color] duration-300"
                   >
                     <SocialIcon id={social.id} />
                   </a>
@@ -229,7 +231,7 @@ export const Footer = memo(() => {
                     to={item.to}
                     className="group inline-flex items-center gap-1.5 hover:text-gold transition-colors duration-200"
                   >
-                    <ChevronRight className="w-3 h-3 text-gold/60 opacity-0 -ml-4 group-hover:opacity-100 group-hover:ml-0 transition-all duration-200" />
+                    <ChevronRight className="w-3 h-3 text-gold/60 opacity-0 -translate-x-1.5 group-hover:opacity-100 group-hover:translate-x-0 transition-[transform,opacity] duration-200 transform-gpu" />
                     <span>{item.label}</span>
                   </Link>
                 </li>
@@ -259,7 +261,7 @@ export const Footer = memo(() => {
                     to={item.to}
                     className="group inline-flex items-center gap-1.5 hover:text-gold transition-colors duration-200"
                   >
-                    <ChevronRight className="w-3 h-3 text-gold/60 opacity-0 -ml-4 group-hover:opacity-100 group-hover:ml-0 transition-all duration-200" />
+                    <ChevronRight className="w-3 h-3 text-gold/60 opacity-0 -translate-x-1.5 group-hover:opacity-100 group-hover:translate-x-0 transition-[transform,opacity] duration-200 transform-gpu" />
                     <span>{item.label}</span>
                   </Link>
                 </li>
@@ -343,10 +345,10 @@ export const Footer = memo(() => {
               type="button"
               onClick={handleScrollToTop}
               aria-label="Back to top"
-              className="group inline-flex items-center gap-2 px-4 py-2 rounded-full border border-gold/30 bg-charcoal-light/70 hover:bg-gold hover:text-charcoal text-xs text-ivory/85 font-medium tracking-wider uppercase transition-all duration-300 transform-gpu hover:-translate-y-0.5"
+              className="group inline-flex items-center gap-2 px-4 py-2 rounded-full border border-gold/30 bg-charcoal-light/70 hover:bg-gold hover:text-charcoal text-xs text-ivory/85 font-medium tracking-wider uppercase transition-[transform,color,background-color] duration-300 transform-gpu hover:-translate-y-0.5"
             >
               <span>Back to Top</span>
-              <ArrowUp className="w-3.5 h-3.5 text-gold group-hover:text-charcoal transform-gpu group-hover:-translate-y-0.5 transition-all duration-200" />
+              <ArrowUp className="w-3.5 h-3.5 text-gold group-hover:text-charcoal transform-gpu group-hover:-translate-y-0.5 transition-[transform,color] duration-200" />
             </button>
           </div>
         </div>

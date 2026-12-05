@@ -148,6 +148,107 @@ export const brands = [
     description: "Family-owned legacy perfumers celebrated for pure Agarwood Oil, Amber Wood, and authentic Middle Eastern scent traditions.",
     image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQNq45B8dFGDGJGZUTIlFRcOanWtHi3auZyvPFjmoODYg&s=100",
     featured: true
+  },
+  // --- POPULAR INDIAN PERFUME HOUSES ---
+  {
+    id: "fogg",
+    name: "Fogg",
+    origin: "Ahmedabad, India",
+    founded: "2011",
+    tagline: "India's iconic no-gas liquid perfume crafted for lasting daily freshness.",
+    description: "Pioneered by Vini Cosmetics, Fogg revolutionized Indian everyday perfumery with high-spray-count liquid perfumes like Marco, Napoleon, Impressio, and I Am Queen starting at accessible everyday prices.",
+    image: "/images/indian/fogg-royal.jpg",
+    featured: true
+  },
+  {
+    id: "bella-vita",
+    name: "Bella Vita Luxury",
+    origin: "Gurugram, India",
+    founded: "2018",
+    tagline: "Everyday Indian luxury infused with imported French & oriental oils.",
+    description: "One of India's fastest-growing perfume houses crafting long-lasting Eau de Parfums like CEO Man, Glam Woman, White Oud, and Honey Oud for every budget.",
+    image: "/images/indian/bella-vita-gold.jpg",
+    featured: true
+  },
+  {
+    id: "wild-stone",
+    name: "Wild Stone",
+    origin: "Kolkata, India",
+    founded: "2005",
+    tagline: "Bold, invigorating masculine scents built for tropical Indian weather.",
+    description: "A household icon across India delivering energetic aquatic, citrus, and spicy woods through bestselling lines like Edge, Hydra Energy, and Forest Spice.",
+    image: "/images/indian/wild-stone-edge.jpg",
+    featured: true
+  },
+  {
+    id: "denver",
+    name: "Denver",
+    origin: "New Delhi, India",
+    founded: "2008",
+    tagline: "Signature everyday grooming and crisp aromatic poise.",
+    description: "Celebrated across India for accessible, confident men's fragrances including Hamilton, Sporting Club, and Imperial—crafted for office, campus, and daily wear.",
+    image: "/images/indian/denver-hamilton.jpg",
+    featured: true
+  },
+  {
+    id: "engage",
+    name: "Engage",
+    origin: "Kolkata, India",
+    founded: "2013",
+    tagline: "Playful, modern fragrances celebrating spontaneous chemistry.",
+    description: "Created by ITC, Engage crafts vibrant everyday perfumes for men and women—combining bright orchard fruits, soft florals, and warm musks at wallet-friendly prices.",
+    image: "/images/indian/engage-vibrant.jpg",
+    featured: true
+  },
+  {
+    id: "the-man-company",
+    name: "The Man Company",
+    origin: "Gurugram, India",
+    founded: "2015",
+    tagline: "Refined Indian gentleman essentials from crisp citrus to smoky oud.",
+    description: "Blends premium essential oils into versatile everyday and evening fragrances such as Blanc, Noir, and Oud Reserve for the contemporary Indian wardrobe.",
+    image: "/images/indian/man-company-noir.jpg",
+    featured: true
+  },
+  {
+    id: "beardo",
+    name: "Beardo",
+    origin: "Ahmedabad, India",
+    founded: "2015",
+    tagline: "Unapologetically bold, smoky, and spirited Indian statements.",
+    description: "Famous for charismatic evening scents like Godfather, Whisky Smoke, and Mariner crafted with roasted woods, bourbon accords, and crisp marine spices.",
+    image: "/images/indian/beardo-whisky.jpg",
+    featured: true
+  },
+  {
+    id: "skinn-by-titan",
+    name: "Skinn by Titan",
+    origin: "Bengaluru, India",
+    founded: "2013",
+    tagline: "French master-perfumer artistry tailored for India.",
+    description: "Titan's flagship fine-fragrance house composed in France by legendary noses like Olivier Pescheux and Alberto Morillas—featuring Raw, Celeste, Steele, Nude, and Nox.",
+    image: "/images/indian/skinn-titan-french.jpg",
+    featured: true
+  },
+  {
+    id: "forest-essentials",
+    name: "Forest Essentials",
+    origin: "New Delhi, India",
+    founded: "2000",
+    tagline: "Luxurious Ayurveda and pure Kannauj botanical distillation.",
+    description: "India's premier luxury Ayurvedic house using steam-distilled flowers, Mysore sandalwood, Assam oudh, and natural cane alcohol for refined botanical scents.",
+    image: "/images/indian/forest-essentials-ayurvedic.jpg",
+    featured: true
+  },
+  {
+    id: "bombay-perfumery",
+    name: "Bombay Perfumery",
+    origin: "Mumbai, India",
+    founded: "2016",
+    tagline: "Contemporary Indian niche perfumery steeped in native storytelling.",
+    description: "A high-end artisanal fragrance studio pairing Grasse perfumery technique with prized Indian ingredients like Madurai jasmine, Malabar spices, Assam tea, and Mysore sandalwood.",
+    image: "/images/indian/bombay-perfumery-niche.jpg",
+    featured: true
   }
 ];
 

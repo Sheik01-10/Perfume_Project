@@ -50,9 +50,9 @@ const WHY_CHOOSE_US = [
 ];
 
 const STORY_HIGHLIGHTS = [
-  { value: '15+', label: 'Iconic Fragrance Houses' },
-  { value: '100%', label: 'Authenticity Commitment' },
-  { value: 'East & West', label: 'Perfumery Heritage' },
+  { value: '25+', label: 'Iconic Fragrance Houses' },
+  { value: '₹300+', label: 'Every Budget Curated' },
+  { value: 'India & Global', label: 'Perfumery Heritage' },
 ];
 
 export const About = () => {
@@ -272,7 +272,7 @@ export const About = () => {
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 bg-gradient-to-t from-charcoal/45 via-transparent to-transparent"
               />
-              <div className="absolute bottom-4 left-4 right-4 bg-ivory/95 backdrop-blur-sm border border-gold/30 rounded-xl px-4 py-3 shadow-sm">
+              <div className="absolute bottom-4 left-4 right-4 bg-ivory/95 border border-gold/30 rounded-xl px-4 py-3 shadow-sm">
                 <span className="text-[10px] uppercase tracking-[0.22em] text-gold-dark font-semibold block">
                   Curated Perfumery
                 </span>

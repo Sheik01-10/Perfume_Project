@@ -1,6 +1,6 @@
 /* ==========================================================================
    HeroSlider — Light Luxury Champagne & Ivory Styles
-   GPU-composited animations (transform & opacity only) for 60 FPS
+   Strictly GPU-composited animations (transform & opacity only) for 120 FPS
    ========================================================================== */
 
 .hero-slider-frame {
@@ -19,10 +19,10 @@
 /* Subtle continuous Ken Burns zoom-in for active slide */
 @keyframes heroLuxuryZoom {
   0% {
-    transform: scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
   100% {
-    transform: scale(1.055);
+    transform: translate3d(0, 0, 0) scale(1.055);
   }
 }
 
@@ -31,7 +31,7 @@
   will-change: transform;
 }
 
-/* Gentle floating golden ambient light flares */
+/* Gentle floating golden ambient light flares (transform & opacity only) */
 @keyframes heroGoldenFloat {
   0%,
   100% {
@@ -64,14 +64,18 @@
     rgba(250, 248, 244, 0) 72%
   );
   animation: heroGoldenFloat 7s ease-in-out infinite;
-  will-change: transform, opacity;
 }
 
 .hero-golden-ring {
   border: 1px solid rgba(216, 190, 138, 0.35);
-  box-shadow: 0 0 32px rgba(196, 164, 106, 0.2);
   animation: heroHaloPulse 8s ease-in-out infinite;
-  will-change: transform, opacity;
+}
+
+/* Pause decorative hero loops when hero is scrolled out of view */
+.hero-animations-paused .hero-golden-glow,
+.hero-animations-paused .hero-golden-ring,
+.hero-animations-paused .hero-slide-zoom {
+  animation-play-state: paused;
 }
 
 /* Soft ivory editorial scrim for crisp dark-serif text readability */

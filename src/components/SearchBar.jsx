@@ -5,14 +5,14 @@ import { products } from '../data/products';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const POPULAR_SEARCHES = [
+  "Fogg",
+  "Skinn by Titan",
+  "Bella Vita",
+  "Wild Stone",
   "Dior Sauvage",
   "Tom Ford Oud Wood",
-  "Vanilla",
-  "Arabic Perfumes",
-  "Bleu de Chanel",
-  "Baccarat Rouge 540",
-  "Fresh Citrus",
-  "Lattafa Khamrah"
+  "Lattafa Khamrah",
+  "Bombay Perfumery"
 ];
 
 const RECENT_KEY = 'fragrance_hub_recent_searches';

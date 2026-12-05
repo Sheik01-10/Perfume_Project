@@ -57,10 +57,10 @@ export const quizQuestions = [
     question: "What is your target budget for this purchase?",
     subtitle: "We curate the finest perfumes across every price tier",
     options: [
-      { label: "Budget-Friendly & Value (Under ₹4,000)", value: "budget", desc: "High quality Middle Eastern gems and accessible icons" },
-      { label: "Designer Everyday (₹4,000 – ₹10,000)", value: "designer", desc: "Beloved classics from Versace, Paco Rabanne, and Armani" },
-      { label: "Premium Luxury (₹10,000 – ₹20,000)", value: "premium", desc: "Couture releases from Dior, Chanel, and YSL" },
-      { label: "Luxury Niche & Exclusive (₹20,000+)", value: "niche", desc: "Rare artisanal blends from Creed, Tom Ford Private Blend, and MFK" }
+      { label: "Affordable Everyday (₹300 – ₹1,000)", value: "affordable", desc: "Iconic Indian daily wear from Fogg, Wild Stone, Denver & Bella Vita" },
+      { label: "Mid-Range Signature (₹1,000 – ₹4,000)", value: "midrange", desc: "Refined everyday icons from Skinn by Titan, Lattafa & Rasasi" },
+      { label: "Premium Designer (₹4,000 – ₹12,000)", value: "premium", desc: "Artisanal Indian niche & designer classics from Bombay Perfumery, YSL & Armani" },
+      { label: "High-End Luxury & Niche (₹12,000+)", value: "luxury", desc: "Rare couture & private blends from Dior, Chanel, Creed & Tom Ford" }
     ]
   },
   {

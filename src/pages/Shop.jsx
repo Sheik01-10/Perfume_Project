@@ -2,34 +2,70 @@ import React, { useState, useMemo, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { SlidersHorizontal, ArrowUpDown, Search, X } from 'lucide-react';
 import { products } from '../data/products';
+import { brands } from '../data/brands';
 import { ProductGrid } from '../components/ProductGrid';
-import { FilterSidebar } from '../components/FilterSidebar';
-import { motion, AnimatePresence } from 'framer-motion';
+import { FilterModal } from '../components/FilterModal';
+import { motion } from 'framer-motion';
+
+const INDIAN_BRAND_IDS = new Set(
+  brands.filter((b) => b.origin.toLowerCase().includes('india')).map((b) => b.id)
+);
+
+const BUDGET_BOUNDS = {
+  affordable: { minPrice: 300, maxPrice: 999 },
+  'mid-range': { minPrice: 1000, maxPrice: 3999 },
+  premium: { minPrice: 4000, maxPrice: 12000 },
+  luxury: { minPrice: 12001, maxPrice: 40000 },
+};
+
+function parseBudgetParams(searchParams) {
+  const budgetParam = (searchParams.get('budget') || '').toLowerCase();
+  const preset = BUDGET_BOUNDS[budgetParam];
+  const minPrice = searchParams.get('minPrice')
+    ? Number(searchParams.get('minPrice'))
+    : preset
+    ? preset.minPrice
+    : 300;
+  const maxPrice = searchParams.get('maxPrice')
+    ? Number(searchParams.get('maxPrice'))
+    : preset
+    ? preset.maxPrice
+    : 40000;
+  return { budget: preset ? budgetParam : '', minPrice, maxPrice };
+}
 
 export const Shop = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
   const searchKey = searchParams.toString();
   const [prevSearchKey, setPrevSearchKey] = useState(searchKey);
 
-  const [filters, setFilters] = useState(() => ({
-    gender: searchParams.get('gender') || '',
-    brands: searchParams.get('brand') ? [searchParams.get('brand')] : [],
-    category: searchParams.get('category') || '',
-    families: searchParams.get('family') ? [searchParams.get('family')] : [],
-    mood: searchParams.get('mood') || '',
-    maxPrice: searchParams.get('maxPrice') ? Number(searchParams.get('maxPrice')) : 40000,
-    minRating: 0,
-    search: searchParams.get('search') || '',
-    special: searchParams.get('special') || ''
-  }));
+  const [filters, setFilters] = useState(() => {
+    const { budget, minPrice, maxPrice } = parseBudgetParams(searchParams);
+    return {
+      gender: searchParams.get('gender') || '',
+      brands: searchParams.get('brand') ? [searchParams.get('brand')] : [],
+      category: searchParams.get('category') || '',
+      families: searchParams.get('family') ? [searchParams.get('family')] : [],
+      mood: searchParams.get('mood') || '',
+      minPrice,
+      maxPrice,
+      budget,
+      minRating: 0,
+      search: searchParams.get('search') || '',
+      special: searchParams.get('special') || ''
+    };
+  });
 
   const [sortBy, setSortBy] = useState('popularity');
 
   // Sync filters cleanly during render when URL search params change
   if (prevSearchKey !== searchKey) {
     setPrevSearchKey(searchKey);
+    const { budget, minPrice, maxPrice } = parseBudgetParams(searchParams);
+    const hasPriceParams =
+      searchParams.has('minPrice') || searchParams.has('maxPrice') || searchParams.has('budget');
     setFilters(prev => ({
       ...prev,
       gender: searchParams.get('gender') || '',
@@ -39,11 +75,22 @@ export const Shop = () => {
       mood: searchParams.get('mood') || '',
       search: searchParams.get('search') || '',
       special: searchParams.get('special') || '',
-      maxPrice: searchParams.get('maxPrice') ? Number(searchParams.get('maxPrice')) : prev.maxPrice
+      minPrice: hasPriceParams ? minPrice : prev.minPrice,
+      maxPrice: hasPriceParams ? maxPrice : prev.maxPrice,
+      budget: hasPriceParams ? budget : prev.budget,
     }));
   }
 
   const handleFilterChange = useCallback((key, value) => {
+    if (key === 'budgetRange') {
+      setFilters(prev => ({
+        ...prev,
+        minPrice: value.minPrice ?? 300,
+        maxPrice: value.maxPrice ?? 40000,
+        budget: value.budget ?? '',
+      }));
+      return;
+    }
     setFilters(prev => ({ ...prev, [key]: value }));
   }, []);
 
@@ -54,7 +101,9 @@ export const Shop = () => {
       category: '',
       families: [],
       mood: '',
+      minPrice: 300,
       maxPrice: 40000,
+      budget: '',
       minRating: 0,
       search: '',
       special: ''
@@ -89,7 +138,11 @@ export const Shop = () => {
     }
 
     if (filters.category) {
-      result = result.filter(p => p.category.toLowerCase().includes(filters.category.toLowerCase()));
+      if (filters.category.toLowerCase() === 'indian perfumes' || filters.category.toLowerCase() === 'indian') {
+        result = result.filter(p => INDIAN_BRAND_IDS.has(p.brandId));
+      } else {
+        result = result.filter(p => p.category.toLowerCase().includes(filters.category.toLowerCase()));
+      }
     }
 
     if (filters.families && filters.families.length > 0) {
@@ -98,6 +151,10 @@ export const Shop = () => {
 
     if (filters.mood) {
       result = result.filter(p => p.mood.toLowerCase() === filters.mood.toLowerCase());
+    }
+
+    if (filters.minPrice > 300) {
+      result = result.filter(p => p.price >= filters.minPrice);
     }
 
     if (filters.maxPrice < 40000) {
@@ -129,13 +186,15 @@ export const Shop = () => {
     return result;
   }, [filters, sortBy]);
 
+  const hasPriceFilter = filters.minPrice > 300 || filters.maxPrice < 40000;
+
   const activeFilterCount =
     (filters.gender ? 1 : 0) +
     (filters.brands?.length || 0) +
     (filters.category ? 1 : 0) +
     (filters.families?.length || 0) +
     (filters.mood ? 1 : 0) +
-    (filters.maxPrice < 40000 ? 1 : 0) +
+    (hasPriceFilter ? 1 : 0) +
     (filters.minRating > 0 ? 1 : 0) +
     (filters.special ? 1 : 0) +
     (filters.search ? 1 : 0);
@@ -156,7 +215,7 @@ export const Shop = () => {
           Shop All Perfumes
         </h1>
         <p className="text-xs sm:text-sm text-charcoal/60 mt-1 max-w-2xl">
-          Browse luxury and iconic perfumes across international fashion houses, Arabian artisans, and niche designers.
+          Browse fragrances from ₹300 everyday Indian icons to mid-range favorites, Arabian ouds, and high-end international luxury houses.
         </p>
       </div>
 
@@ -182,16 +241,23 @@ export const Shop = () => {
           )}
         </div>
 
-        {/* Sort & Mobile Filter Toggle */}
+        {/* Filters Button & Sort Controls */}
         <div className="flex items-center justify-between md:justify-end gap-3">
           <button
-            onClick={() => setIsMobileDrawerOpen(true)}
-            className="lg:hidden px-4 py-2 bg-ivory hover:bg-beige/40 text-charcoal border border-luxury-border rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors"
+            type="button"
+            onClick={() => setIsFilterModalOpen(true)}
+            aria-expanded={isFilterModalOpen}
+            aria-haspopup="dialog"
+            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 border transition-colors ${
+              activeFilterCount > 0 || isFilterModalOpen
+                ? 'bg-charcoal text-ivory border-gold/60 shadow-sm hover:bg-charcoal-light'
+                : 'bg-ivory hover:bg-beige/40 text-charcoal border-luxury-border hover:border-gold'
+            }`}
           >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-gold" />
+            <SlidersHorizontal className={`w-3.5 h-3.5 ${activeFilterCount > 0 || isFilterModalOpen ? 'text-gold' : 'text-gold-dark'}`} />
             <span>Filters</span>
             {activeFilterCount > 0 && (
-              <span className="w-4 h-4 rounded-full bg-gold text-charcoal text-[10px] font-bold flex items-center justify-center">
+              <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-gold text-charcoal text-[10px] font-bold flex items-center justify-center">
                 {activeFilterCount}
               </span>
             )}
@@ -259,10 +325,32 @@ export const Shop = () => {
               </button>
             </span>
           )}
-          {filters.maxPrice < 40000 && (
+          {hasPriceFilter && (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-charcoal text-ivory text-xs font-medium">
-              <span>Under ₹{filters.maxPrice.toLocaleString('en-IN')}</span>
-              <button onClick={() => handleFilterChange('maxPrice', 40000)}>
+              <span>
+                {filters.minPrice > 300 && filters.maxPrice === 40000
+                  ? `₹${filters.minPrice.toLocaleString('en-IN')}+`
+                  : filters.minPrice > 300
+                  ? `₹${filters.minPrice.toLocaleString('en-IN')} – ₹${filters.maxPrice.toLocaleString('en-IN')}`
+                  : `Under ₹${filters.maxPrice.toLocaleString('en-IN')}`}
+              </span>
+              <button onClick={() => handleFilterChange('budgetRange', { minPrice: 300, maxPrice: 40000, budget: '' })}>
+                <X className="w-3 h-3 hover:text-gold" />
+              </button>
+            </span>
+          )}
+          {filters.minRating > 0 && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-charcoal text-ivory text-xs font-medium">
+              <span>Rating: {filters.minRating}★+</span>
+              <button onClick={() => handleFilterChange('minRating', 0)}>
+                <X className="w-3 h-3 hover:text-gold" />
+              </button>
+            </span>
+          )}
+          {filters.special && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-charcoal text-ivory text-xs font-medium">
+              <span>{filters.special === 'bestseller' ? 'Best Sellers' : 'New Arrivals'}</span>
+              <button onClick={() => handleFilterChange('special', '')}>
                 <X className="w-3 h-3 hover:text-gold" />
               </button>
             </span>
@@ -276,52 +364,28 @@ export const Shop = () => {
         </div>
       )}
 
-      {/* Main Content Layout */}
-      <div className="flex gap-8 items-start">
-        {/* Desktop Sidebar */}
-        <div className="hidden lg:block">
-          <FilterSidebar
-            filters={filters}
-            onFilterChange={handleFilterChange}
-            onResetFilters={handleResetFilters}
-            totalResults={filteredProducts.length}
-          />
+      {/* Filter Popup Modal */}
+      <FilterModal
+        isOpen={isFilterModalOpen}
+        onClose={() => setIsFilterModalOpen(false)}
+        filters={filters}
+        onFilterChange={handleFilterChange}
+        onResetFilters={handleResetFilters}
+        totalResults={filteredProducts.length}
+        activeFilterCount={activeFilterCount}
+      />
+
+      {/* Full-Width Product Grid Area */}
+      <div className="w-full">
+        <div className="mb-4 flex items-center justify-between text-xs text-charcoal/60">
+          <span>Showing <strong>{filteredProducts.length}</strong> of {products.length} fragrances</span>
         </div>
 
-        {/* Mobile Filter Drawer */}
-        <AnimatePresence>
-          {isMobileDrawerOpen && (
-            <motion.div
-              key="mobile-filter-drawer"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-            >
-              <FilterSidebar
-                filters={filters}
-                onFilterChange={handleFilterChange}
-                onResetFilters={handleResetFilters}
-                totalResults={filteredProducts.length}
-                isMobileDrawer={true}
-                onCloseMobileDrawer={() => setIsMobileDrawerOpen(false)}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Product Grid Area */}
-        <div className="flex-1 min-w-0">
-          <div className="mb-4 flex items-center justify-between text-xs text-charcoal/60">
-            <span>Showing <strong>{filteredProducts.length}</strong> of {products.length} fragrances</span>
-          </div>
-
-          <ProductGrid
-            products={filteredProducts}
-            onResetFilters={handleResetFilters}
-            emptyMessage="No perfumes match the selected criteria."
-          />
-        </div>
+        <ProductGrid
+          products={filteredProducts}
+          onResetFilters={handleResetFilters}
+          emptyMessage="No perfumes match the selected criteria."
+        />
       </div>
     </motion.div>
   );

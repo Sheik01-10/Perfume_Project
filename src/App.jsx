@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { CartProvider } from './context/CartContext';
 import { WishlistProvider } from './context/WishlistContext';
+import { UserProfileProvider } from './context/UserProfileContext';
 
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -20,6 +21,8 @@ const BrandDetails = lazy(() => import('./pages/BrandDetails').then((m) => ({ de
 const ProductDetails = lazy(() => import('./pages/ProductDetails').then((m) => ({ default: m.ProductDetails })));
 const MoodFinder = lazy(() => import('./pages/MoodFinder').then((m) => ({ default: m.MoodFinder })));
 const FragranceQuiz = lazy(() => import('./pages/FragranceQuiz').then((m) => ({ default: m.FragranceQuiz })));
+const AIStudio = lazy(() => import('./pages/AIStudio').then((m) => ({ default: m.AIStudio })));
+const PersonalizedDashboard = lazy(() => import('./pages/PersonalizedDashboard').then((m) => ({ default: m.PersonalizedDashboard })));
 const Wishlist = lazy(() => import('./pages/Wishlist').then((m) => ({ default: m.Wishlist })));
 const Cart = lazy(() => import('./pages/Cart').then((m) => ({ default: m.Cart })));
 const Checkout = lazy(() => import('./pages/Checkout').then((m) => ({ default: m.Checkout })));
@@ -40,43 +43,47 @@ export default function App() {
         <SmoothScroll>
           <CartProvider>
             <WishlistProvider>
-              {showSplash && <SplashScreen onComplete={handleSplashComplete} />}
-              <div
-                className={`min-h-screen flex flex-col bg-ivory text-charcoal font-sans antialiased ${
-                  showSplash ? 'splash-home-stage' : ''
-                }`}
-              >
-                <ScrollToTop />
-                <Navbar />
+              <UserProfileProvider>
+                {showSplash && <SplashScreen onComplete={handleSplashComplete} />}
+                <div
+                  className={`min-h-screen flex flex-col bg-ivory text-charcoal font-sans antialiased ${
+                    showSplash ? 'splash-home-stage' : ''
+                  }`}
+                >
+                  <ScrollToTop />
+                  <Navbar />
 
-                <main className="flex-1">
-                  <Suspense fallback={<div className="min-h-[75vh]" aria-hidden="true" />}>
-                    <Routes>
-                      <Route path="/" element={<Home />} />
-                      <Route path="/shop" element={<Shop />} />
-                      <Route path="/brands" element={<Brands />} />
-                      <Route path="/brand/:brandId" element={<BrandDetails />} />
-                      <Route path="/product/:productId" element={<ProductDetails />} />
-                      <Route path="/mood-finder" element={<MoodFinder />} />
-                      <Route path="/quiz" element={<FragranceQuiz />} />
-                      <Route path="/wishlist" element={<Wishlist />} />
-                      <Route path="/cart" element={<Cart />} />
-                      <Route path="/checkout" element={<Checkout />} />
-                      <Route path="/about" element={<About />} />
-                      <Route path="/about-us" element={<About />} />
-                      <Route path="/contact" element={<Contact />} />
-                      <Route path="/shipping" element={<SupportInfo section="shipping" />} />
-                      <Route path="/returns" element={<SupportInfo section="returns" />} />
-                      <Route path="/privacy-policy" element={<SupportInfo section="privacy" />} />
-                      <Route path="/terms" element={<SupportInfo section="terms" />} />
-                    </Routes>
-                  </Suspense>
-                </main>
+                  <main className="flex-1">
+                    <Suspense fallback={<div className="min-h-[75vh]" aria-hidden="true" />}>
+                      <Routes>
+                        <Route path="/" element={<Home />} />
+                        <Route path="/shop" element={<Shop />} />
+                        <Route path="/brands" element={<Brands />} />
+                        <Route path="/brand/:brandId" element={<BrandDetails />} />
+                        <Route path="/product/:productId" element={<ProductDetails />} />
+                        <Route path="/mood-finder" element={<MoodFinder />} />
+                        <Route path="/quiz" element={<FragranceQuiz />} />
+                        <Route path="/ai-studio" element={<AIStudio />} />
+                        <Route path="/dashboard" element={<PersonalizedDashboard />} />
+                        <Route path="/wishlist" element={<Wishlist />} />
+                        <Route path="/cart" element={<Cart />} />
+                        <Route path="/checkout" element={<Checkout />} />
+                        <Route path="/about" element={<About />} />
+                        <Route path="/about-us" element={<About />} />
+                        <Route path="/contact" element={<Contact />} />
+                        <Route path="/shipping" element={<SupportInfo section="shipping" />} />
+                        <Route path="/returns" element={<SupportInfo section="returns" />} />
+                        <Route path="/privacy-policy" element={<SupportInfo section="privacy" />} />
+                        <Route path="/terms" element={<SupportInfo section="terms" />} />
+                      </Routes>
+                    </Suspense>
+                  </main>
 
-                <Footer />
-                <CartDrawer />
-                <Toast />
-              </div>
+                  <Footer />
+                  <CartDrawer />
+                  <Toast />
+                </div>
+              </UserProfileProvider>
             </WishlistProvider>
           </CartProvider>
         </SmoothScroll>

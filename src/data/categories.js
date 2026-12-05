@@ -70,6 +70,42 @@ export const categories = [
     filterParam: "newArrival",
     type: "special",
     itemCount: "Latest 2026 Launches"
+  },
+  {
+    id: "indian-perfumes",
+    title: "Indian Perfumes",
+    description: "Beloved homegrown favorites from Fogg, Skinn by Titan, Bella Vita, Forest Essentials, and Bombay Perfumery.",
+    image: "/images/indian/bombay-perfumery-niche.jpg",
+    filterParam: "Indian Perfumes",
+    type: "category",
+    itemCount: "10 Indian Houses"
+  },
+  {
+    id: "affordable-collection",
+    title: "Affordable (₹300–₹999)",
+    description: "Long-lasting everyday perfumes and no-gas icons starting from ₹300 for campus, office, and daily wear.",
+    image: "/images/indian/fogg-royal.jpg",
+    filterParam: "affordable",
+    type: "budget",
+    itemCount: "Starting at ₹300"
+  },
+  {
+    id: "mid-range-collection",
+    title: "Mid-Range (₹1k–₹4k)",
+    description: "French-composed Indian signatures and powerhouse Middle Eastern EDPs balancing refined quality and value.",
+    image: "/images/indian/skinn-titan-french.jpg",
+    filterParam: "mid-range",
+    type: "budget",
+    itemCount: "₹1,000 – ₹3,999"
+  },
+  {
+    id: "premium-collection",
+    title: "Premium (₹4k–₹12k)",
+    description: "Artisanal Indian niche creations alongside celebrated designer releases from YSL, Armani, and Versace.",
+    image: "/images/indian/forest-essentials-ayurvedic.jpg",
+    filterParam: "premium",
+    type: "budget",
+    itemCount: "₹4,000 – ₹12,000"
   }
 ];
 

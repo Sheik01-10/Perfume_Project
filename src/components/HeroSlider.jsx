@@ -61,8 +61,10 @@ export const HeroSlider = memo(({ onSlideChange }) => {
   const [isHovered, setIsHovered] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const [isUserPaused, setIsUserPaused] = useState(false);
+  const [isInViewport, setIsInViewport] = useState(true);
 
   const shouldReduceMotion = useReducedMotion();
+  const containerRef = useRef(null);
   const resumeTimerRef = useRef(null);
   const touchStartXRef = useRef(null);
 
@@ -108,9 +110,21 @@ export const HeroSlider = memo(({ onSlideChange }) => {
     }, INTERACTION_RESUME_DELAY_MS);
   }, []);
 
-  // Autoplay loop — pauses on hover, focus, user interaction, or reduced motion
+  // Pause autoplay & ambient CSS animations when scrolled out of viewport
   useEffect(() => {
-    if (isHovered || isFocused || isUserPaused || shouldReduceMotion) {
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsInViewport(entry.isIntersecting),
+      { threshold: 0.05 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Autoplay loop — pauses on hover, focus, user interaction, offscreen, or reduced motion
+  useEffect(() => {
+    if (isHovered || isFocused || isUserPaused || !isInViewport || shouldReduceMotion) {
       return undefined;
     }
 
@@ -119,7 +133,7 @@ export const HeroSlider = memo(({ onSlideChange }) => {
     }, AUTOPLAY_INTERVAL_MS);
 
     return () => clearInterval(interval);
-  }, [isHovered, isFocused, isUserPaused, shouldReduceMotion, totalSlides]);
+  }, [isHovered, isFocused, isUserPaused, isInViewport, shouldReduceMotion, totalSlides]);
 
   const goToSlide = useCallback(
     (index) => {
@@ -184,6 +198,7 @@ export const HeroSlider = memo(({ onSlideChange }) => {
 
   return (
     <div
+      ref={containerRef}
       role="region"
       aria-roledescription="carousel"
       aria-label="Luxury perfume showcase"
@@ -199,7 +214,9 @@ export const HeroSlider = memo(({ onSlideChange }) => {
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       onKeyDown={handleKeyDown}
-      className="hero-slider-frame relative rounded-[2rem] overflow-hidden select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-ivory"
+      className={`hero-slider-frame relative rounded-[2rem] overflow-hidden select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-ivory ${
+        !isInViewport ? 'hero-animations-paused' : ''
+      }`}
     >
       {/* 4:5 Cinematic Portrait Stage */}
       <div className="relative aspect-[4/5] w-full overflow-hidden">

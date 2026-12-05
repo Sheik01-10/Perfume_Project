@@ -5,7 +5,7 @@ import { WishlistButton } from './WishlistButton';
 import { QuickViewModal } from './QuickViewModal';
 import { useCartActions } from '../context/CartContext';
 
-export const ProductCard = memo(({ product }) => {
+export const ProductCard = memo(({ product, aiBadge = null }) => {
   const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
   const [hasMountedModal, setHasMountedModal] = useState(false);
   const { addToCart } = useCartActions();
@@ -34,7 +34,7 @@ export const ProductCard = memo(({ product }) => {
 
   return (
     <>
-      <div className="group relative bg-white rounded-2xl overflow-hidden border border-luxury-border/80 shadow-card hover:-translate-y-1.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu [contain:layout_style] flex flex-col justify-between">
+      <div className="group relative bg-white rounded-2xl overflow-hidden border border-luxury-border/80 shadow-card hover:-translate-y-1.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] card-gpu flex flex-col justify-between">
         {/* GPU-composited hover shadow layer */}
         <div
           aria-hidden="true"
@@ -57,17 +57,22 @@ export const ProductCard = memo(({ product }) => {
 
           {/* Badges */}
           <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10 pointer-events-none">
-            {product.bestseller && (
+            {aiBadge && (
+              <span className="px-2.5 py-1 text-[10px] uppercase font-bold tracking-wider bg-charcoal text-gold-light border border-gold/50 rounded-full shadow-sm">
+                {aiBadge}
+              </span>
+            )}
+            {product.bestseller && !aiBadge && (
               <span className="px-2.5 py-1 text-[10px] uppercase font-bold tracking-wider bg-charcoal text-ivory rounded-full shadow-sm">
                 Bestseller
               </span>
             )}
-            {product.newArrival && (
+            {product.newArrival && !aiBadge && (
               <span className="px-2.5 py-1 text-[10px] uppercase font-bold tracking-wider bg-gold text-white rounded-full shadow-sm">
                 New Arrival
               </span>
             )}
-            {discount > 0 && !product.bestseller && (
+            {discount > 0 && !product.bestseller && !aiBadge && (
               <span className="px-2.5 py-1 text-[10px] uppercase font-bold tracking-wider bg-rose-50 text-rose-700 border border-rose-200 rounded-full shadow-sm">
                 {discount}% Off
               </span>

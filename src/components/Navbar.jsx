@@ -1,7 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, memo } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Heart, ShoppingBag, User, Menu, X, Sparkles, ChevronRight } from 'lucide-react';
+import {
+  Search,
+  Heart,
+  ShoppingBag,
+  User,
+  Menu,
+  X,
+  Sparkles,
+  ChevronRight,
+  LayoutDashboard,
+} from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import { SearchBar } from './SearchBar';
@@ -11,17 +21,40 @@ const navLinks = [
   { name: 'Home', path: '/' },
   { name: 'About', path: '/about' },
   { name: 'Shop All', path: '/shop' },
-  { name: 'Men', path: '/shop?gender=Men' },
-  { name: 'Women', path: '/shop?gender=Women' },
-  { name: 'Unisex', path: '/shop?gender=Unisex' },
+  { name: 'Men', path: '/shop?gender=Men', gender: 'Men' },
+  { name: 'Women', path: '/shop?gender=Women', gender: 'Women' },
+  { name: 'Unisex', path: '/shop?gender=Unisex', gender: 'Unisex' },
   { name: 'Brands', path: '/brands' },
-  { name: 'Discover Your Mood', path: '/mood-finder' },
-  { name: 'Fragrance Quiz', path: '/quiz' },
-  
+  { name: 'Mood Finder', path: '/mood-finder' },
+  { name: 'Quiz', path: '/quiz' },
+  { name: 'AI Studio', path: '/ai-studio', isAI: true },
 ];
 
-export const Navbar = () => {
-  const [isScrolled, setIsScrolled] = useState(false);
+function isNavLinkActive(link, location) {
+  const { pathname, search } = location;
+
+  if (link.gender) {
+    if (pathname !== '/shop') return false;
+    const params = new URLSearchParams(search);
+    return (params.get('gender') || '').toLowerCase() === link.gender.toLowerCase();
+  }
+
+  if (link.path === '/shop') {
+    if (pathname !== '/shop') return false;
+    const params = new URLSearchParams(search);
+    const activeGender = (params.get('gender') || '').toLowerCase();
+    return !['men', 'women', 'unisex'].includes(activeGender);
+  }
+
+  if (link.path === '/brands') {
+    return pathname === '/brands' || pathname.startsWith('/brand/');
+  }
+
+  return pathname === link.path;
+}
+
+export const Navbar = memo(() => {
+  const headerRef = useRef(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -33,7 +66,7 @@ export const Navbar = () => {
       return null;
     }
   });
-  const [prevPathname, setPrevPathname] = useState('');
+  const [prevRoute, setPrevRoute] = useState('');
 
   const handleAuthSuccess = (userData) => {
     setCurrentUser(userData);
@@ -56,30 +89,36 @@ export const Navbar = () => {
   const { totalItemCount, setIsCartOpen } = useCart();
   const { wishlistCount } = useWishlist();
   const location = useLocation();
+  const currentRoute = `${location.pathname}${location.search}`;
 
-  if (prevPathname !== location.pathname) {
-    setPrevPathname(location.pathname);
+  if (prevRoute !== currentRoute) {
+    setPrevRoute(currentRoute);
     if (isMobileMenuOpen) {
       setIsMobileMenuOpen(false);
     }
   }
 
+  // Zero-re-render scroll listener: updates data-scrolled directly on DOM via rAF
   useEffect(() => {
     let rafId = null;
+    let lastScrolled = null;
 
-    const updateScrollState = () => {
+    const updateScrollAttr = () => {
       rafId = null;
       const scrolled = window.scrollY > 30;
-      setIsScrolled((prev) => (prev === scrolled ? prev : scrolled));
+      if (scrolled !== lastScrolled && headerRef.current) {
+        lastScrolled = scrolled;
+        headerRef.current.dataset.scrolled = scrolled ? 'true' : 'false';
+      }
     };
 
     const handleScroll = () => {
       if (rafId === null) {
-        rafId = requestAnimationFrame(updateScrollState);
+        rafId = requestAnimationFrame(updateScrollAttr);
       }
     };
 
-    updateScrollState();
+    updateScrollAttr();
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => {
       window.removeEventListener('scroll', handleScroll);
@@ -106,13 +145,11 @@ export const Navbar = () => {
         </span>
       </div>
 
-      {/* Main Sticky Navbar */}
+      {/* Main Sticky Navbar (fixed layout height; GPU-only scroll transforms) */}
       <header
-        className={`sticky top-0 z-40 py-3.5 sm:py-4 transition-[background-color,border-color,box-shadow] duration-300 ease-out ${
-          isScrolled
-            ? 'bg-ivory/[0.97] shadow-sm border-b border-luxury-border'
-            : 'bg-ivory border-b border-luxury-border/60'
-        }`}
+        ref={headerRef}
+        data-scrolled="false"
+        className="navbar-header sticky top-0 z-40 py-3 sm:py-3.5"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between gap-2 sm:gap-4">
@@ -131,7 +168,7 @@ export const Navbar = () => {
               {/* Brand Logo */}
               <Link
                 to="/"
-                className="flex items-center gap-2 sm:gap-2.5 xl:gap-3 group shrink-0"
+                className="flex items-center gap-2 sm:gap-2.5 group shrink-0"
                 aria-label="Fragrance Hub — Home"
               >
                 <picture className="shrink-0">
@@ -142,13 +179,11 @@ export const Navbar = () => {
                     width={448}
                     height={512}
                     decoding="async"
-                    className={`w-auto object-contain select-none transition-[height,filter] duration-300 ease-out drop-shadow-[0_1px_1px_rgba(23,23,23,0.06)] group-hover:brightness-105 ${
-                      isScrolled ? 'h-9 sm:h-10' : 'h-10 sm:h-11 lg:h-12'
-                    }`}
+                    className="navbar-logo-img h-10 sm:h-11 w-auto object-contain select-none"
                   />
                 </picture>
                 <div className="flex flex-col items-start">
-                  <span className="font-serif text-lg sm:text-2xl lg:text-[22px] xl:text-[26px] font-bold tracking-tight text-charcoal group-hover:text-gold transition-colors leading-none whitespace-nowrap">
+                  <span className="font-serif text-lg sm:text-2xl lg:text-[21px] xl:text-[25px] font-bold tracking-tight text-charcoal group-hover:text-gold transition-colors leading-none whitespace-nowrap">
                     Fragrance Hub
                   </span>
                   <span className="text-[8px] sm:text-[9px] uppercase tracking-[0.2em] sm:tracking-[0.25em] text-gold font-semibold mt-1 whitespace-nowrap">
@@ -159,43 +194,68 @@ export const Navbar = () => {
             </div>
 
             {/* Desktop Navigation Links */}
-            <nav className="hidden lg:flex items-center gap-4 xl:gap-6">
-              {navLinks.map((link) => (
-                <NavLink
-                  key={link.name}
-                  to={link.path}
-                  className={({ isActive }) =>
-                    `whitespace-nowrap text-xs uppercase tracking-wider font-medium transition-colors hover:text-gold relative py-1 ${
-                      isActive && link.path === location.pathname
+            <nav className="hidden lg:flex items-center gap-3 xl:gap-5">
+              {navLinks.map((link) => {
+                const active = isNavLinkActive(link, location);
+                return (
+                  <NavLink
+                    key={link.name}
+                    to={link.path}
+                    aria-current={active ? 'page' : undefined}
+                    className={`group whitespace-nowrap text-[11px] uppercase tracking-wider transition-colors duration-200 hover:text-gold relative py-1.5 inline-flex items-center gap-1 ${
+                      active
                         ? 'text-gold font-semibold'
-                        : 'text-charcoal/80'
-                    }`
-                  }
-                >
-                  {link.name}
-                </NavLink>
-              ))}
+                        : link.isAI
+                        ? 'text-gold-dark font-semibold'
+                        : 'text-charcoal/80 font-medium'
+                    }`}
+                  >
+                    {link.isAI && <Sparkles className="w-3 h-3 text-gold" />}
+                    <span>{link.name}</span>
+                    <span
+                      aria-hidden="true"
+                      className={`absolute bottom-0 inset-x-0 h-[2px] rounded-full bg-gold origin-center transition-transform duration-200 ease-out ${
+                        active ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'
+                      }`}
+                    />
+                  </NavLink>
+                );
+              })}
             </nav>
 
             {/* Action Icons */}
-            <div className="flex items-center gap-0.5 sm:gap-2.5 shrink-0">
+            <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
               {/* Search Trigger */}
               <button
                 onClick={() => setIsSearchOpen(true)}
-                className="p-1.5 sm:p-2.5 text-charcoal hover:text-gold hover:bg-beige/30 rounded-full transition-colors flex items-center gap-2"
+                className="p-1.5 sm:p-2 text-charcoal hover:text-gold hover:bg-beige/30 rounded-full transition-colors flex items-center gap-1.5"
                 title="Search fragrances"
                 aria-label="Search"
               >
                 <Search className="w-5 h-5 stroke-[1.8]" />
-                <span className="hidden xl:inline text-xs font-medium text-charcoal/60">
+                <span className="hidden 2xl:inline text-xs font-medium text-charcoal/60">
                   Search...
                 </span>
               </button>
 
+              {/* Personalized AI Dashboard Link */}
+              <Link
+                to="/dashboard"
+                className={`p-1.5 sm:p-2 rounded-full transition-colors relative ${
+                  location.pathname === '/dashboard'
+                    ? 'text-gold bg-beige/40'
+                    : 'text-charcoal hover:text-gold hover:bg-beige/30'
+                }`}
+                title="My Personalized Scent Dashboard"
+                aria-label="Personalized Dashboard"
+              >
+                <LayoutDashboard className="w-5 h-5 stroke-[1.8]" />
+              </Link>
+
               {/* Wishlist Link */}
               <Link
                 to="/wishlist"
-                className="p-1.5 sm:p-2.5 text-charcoal hover:text-gold hover:bg-beige/30 rounded-full transition-colors relative"
+                className="p-1.5 sm:p-2 text-charcoal hover:text-gold hover:bg-beige/30 rounded-full transition-colors relative"
                 title="Wishlist"
                 aria-label="Wishlist"
               >
@@ -210,7 +270,7 @@ export const Navbar = () => {
               {/* Cart Trigger */}
               <button
                 onClick={() => setIsCartOpen(true)}
-                className="p-1.5 sm:p-2.5 text-charcoal hover:text-gold hover:bg-beige/30 rounded-full transition-colors relative"
+                className="p-1.5 sm:p-2 text-charcoal hover:text-gold hover:bg-beige/30 rounded-full transition-colors relative"
                 title="Shopping Bag"
                 aria-label="Cart"
               >
@@ -226,7 +286,7 @@ export const Navbar = () => {
               <button
                 type="button"
                 onClick={() => setIsAuthModalOpen(true)}
-                className="p-1.5 sm:p-2.5 text-charcoal hover:text-gold hover:bg-beige/30 rounded-full transition-colors relative"
+                className="p-1.5 sm:p-2 text-charcoal hover:text-gold hover:bg-beige/30 rounded-full transition-colors relative"
                 title={currentUser ? `Signed in as ${currentUser.name}` : 'Account & Login'}
                 aria-label={currentUser ? 'User account' : 'Sign in'}
               >
@@ -234,7 +294,7 @@ export const Navbar = () => {
                 {currentUser && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 w-2 h-2 bg-gold rounded-full ring-2 ring-ivory"
+                    className="absolute top-1.5 right-1.5 w-2 h-2 bg-gold rounded-full ring-2 ring-ivory"
                   />
                 )}
               </button>
@@ -263,17 +323,46 @@ export const Navbar = () => {
                 className="bg-ivory border-b border-luxury-border p-6 shadow-2xl max-h-[80vh] overflow-y-auto will-change-transform"
               >
                 <nav className="flex flex-col space-y-3">
-                  {navLinks.map((link) => (
-                    <NavLink
-                      key={link.name}
-                      to={link.path}
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="flex items-center justify-between py-2.5 text-sm font-medium text-charcoal hover:text-gold border-b border-luxury-border/40 transition-colors"
-                    >
-                      <span>{link.name}</span>
-                      <ChevronRight className="w-4 h-4 text-charcoal/40" />
-                    </NavLink>
-                  ))}
+                  {navLinks.map((link) => {
+                    const active = isNavLinkActive(link, location);
+                    return (
+                      <NavLink
+                        key={link.name}
+                        to={link.path}
+                        aria-current={active ? 'page' : undefined}
+                        onClick={() => setIsMobileMenuOpen(false)}
+                        className={`flex items-center justify-between py-2.5 text-sm border-b border-luxury-border/40 transition-colors duration-200 ${
+                          active
+                            ? 'text-gold font-semibold'
+                            : link.isAI
+                            ? 'text-gold-dark font-semibold hover:text-gold'
+                            : 'font-medium text-charcoal hover:text-gold'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          {link.isAI && <Sparkles className="w-4 h-4 text-gold" />}
+                          <span>{link.name}</span>
+                        </span>
+                        <ChevronRight
+                          className={`w-4 h-4 transition-colors duration-200 ${
+                            active ? 'text-gold' : 'text-charcoal/40'
+                          }`}
+                        />
+                      </NavLink>
+                    );
+                  })}
+
+                  <NavLink
+                    to="/dashboard"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="flex items-center justify-between py-2.5 text-sm font-semibold text-gold-dark hover:text-gold border-b border-luxury-border/40 transition-colors"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <LayoutDashboard className="w-4 h-4 text-gold" />
+                      <span>My Scent Dashboard</span>
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-charcoal/40" />
+                  </NavLink>
 
                   <div className="pt-4 flex flex-col gap-2">
                     <Link
@@ -331,13 +420,13 @@ export const Navbar = () => {
           <span>Shop</span>
         </Link>
         <Link
-          to="/mood-finder"
+          to="/ai-studio"
           className={`flex flex-col items-center gap-1 py-1 px-2 text-[10px] font-medium ${
-            location.pathname === '/mood-finder' ? 'text-gold font-semibold' : 'text-charcoal/60'
+            location.pathname === '/ai-studio' ? 'text-gold font-semibold' : 'text-charcoal/60'
           }`}
         >
           <Sparkles className="w-4 h-4 text-gold" />
-          <span>Discover</span>
+          <span>AI Studio</span>
         </Link>
         <Link
           to="/wishlist"
@@ -368,4 +457,6 @@ export const Navbar = () => {
       </div>
     </>
   );
-};
+});
+
+Navbar.displayName = 'Navbar';

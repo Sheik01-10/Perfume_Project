@@ -47,6 +47,7 @@ const cardAnimation = {
 
 const origins = [
   'All',
+  'India',
   'France',
   'Italy',
   'Middle East',
@@ -108,7 +109,7 @@ export const Brands = () => {
           variants={fadeUp}
           className="text-xs sm:text-sm text-charcoal/70 mt-3 leading-relaxed"
         >
-          From historic Parisian couture houses and Florentine romance to opulent Dubai royal agarwood crafters, discover the story behind each signature label.
+          From beloved Indian everyday icons and artisanal botanical houses to historic Parisian couture and Dubai royal agarwood crafters, discover the story behind each signature label.
         </motion.p>
       </motion.div>
 

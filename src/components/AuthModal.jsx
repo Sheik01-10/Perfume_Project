@@ -12,6 +12,7 @@ import {
   ArrowRight,
   LogOut,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useLenis } from '../context/LenisContext';
 import { useCartActions } from '../context/CartContext';
 
@@ -277,6 +278,15 @@ export const AuthModal = ({ isOpen, onClose, user, onAuthSuccess, onSignOut }) =
                       <p className="text-xs text-charcoal/60 truncate">{user.email}</p>
                     </div>
                   </div>
+
+                  <Link
+                    to="/dashboard"
+                    onClick={onClose}
+                    className="w-full py-3 px-6 rounded-full bg-gold hover:bg-gold-light text-charcoal text-xs uppercase tracking-widest font-bold transition-colors duration-200 flex items-center justify-center gap-2 shadow-sm"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    <span>Open My Personalized Dashboard</span>
+                  </Link>
 
                   <button
                     type="button"

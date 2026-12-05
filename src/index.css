@@ -1,4 +1,3 @@
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -10,6 +9,7 @@
 @layer base {
   html {
     scroll-behavior: auto;
+    scrollbar-gutter: stable;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -19,7 +19,8 @@
     font-family: 'Inter', system-ui, sans-serif;
     overflow-x: clip;
     -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeSpeed;
   }
 
   h1, h2, h3, h4, .font-serif {
@@ -70,15 +71,11 @@
 ================================= */
 
 .glass {
-  background: rgba(250, 248, 244, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(250, 248, 244, 0.94);
 }
 
 .glass-dark {
-  background: rgba(23, 23, 23, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(23, 23, 23, 0.94);
 }
 
 /* =================================
@@ -95,7 +92,7 @@
 }
 
 /* =================================
-   SMOOTH ANIMATION UTILITIES
+   GPU-COMPOSITED REVEALS & UTILITIES
 ================================= */
 
 @layer utilities {
@@ -104,23 +101,68 @@
   }
 
   .smooth-transform {
-    transition: transform 0.5s
-      cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .luxury-hover:hover {
-    transform: translateY(-5px);
+    transform: translate3d(0, -5px, 0);
   }
 
-  .reveal-hidden {
-    opacity: 0;
-    transform: translateY(30px);
-  }
-
+  /* Layout/style containment without mid-scroll content-visibility height jumps */
   .cv-auto {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 480px;
+    contain: layout style;
   }
+
+  /* Fixed-aspect product cards benefit from strict paint+layout isolation */
+  .card-gpu {
+    contain: layout paint style;
+    transform: translateZ(0);
+  }
+}
+
+/* Zero-JS-frame GPU scroll reveal using shared IntersectionObserver */
+.reveal-section {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition:
+    opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+.reveal-section--visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.reveal-section--settled {
+  will-change: auto;
+}
+
+/* Navbar scroll state toggled via DOM attribute (0 React re-renders on scroll) */
+.navbar-header {
+  background-color: #FAF8F4;
+  border-bottom: 1px solid rgba(234, 230, 223, 0.65);
+  transition:
+    background-color 0.24s ease-out,
+    border-color 0.24s ease-out,
+    box-shadow 0.24s ease-out;
+}
+
+.navbar-header[data-scrolled="true"] {
+  background-color: rgba(250, 248, 244, 0.97);
+  border-bottom-color: #EAE6DF;
+  box-shadow: 0 2px 12px -4px rgba(23, 23, 23, 0.08);
+}
+
+.navbar-logo-img {
+  transform: translate3d(0, 0, 0) scale(1);
+  transform-origin: left center;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.navbar-header[data-scrolled="true"] .navbar-logo-img {
+  transform: translate3d(0, 0, 0) scale(0.9);
 }
 
 /* =================================
@@ -135,5 +177,10 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .reveal-section {
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

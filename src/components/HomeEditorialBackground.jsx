@@ -1,5 +1,4 @@
 import React, { memo, useState, useEffect, useCallback } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
 import './HomeEditorialBackground.css';
 
 const HERO_BACKDROP_SLIDES = [
@@ -35,12 +34,10 @@ const HERO_BACKDROP_SLIDES = [
 
 /**
  * Hero-specific Soft Luxury Editorial backdrop synchronized with HeroSlider.
- * Each slide crossfades to its own warm ivory/champagne-gold perfume backdrop,
- * lazily warming upcoming slides after initial paint.
+ * Pure CSS opacity crossfade on GPU layers (zero JS animation ticks).
  */
 export const HeroEditorialBackdrop = memo(({ activeSlide = 0 }) => {
   const [loadedIndices, setLoadedIndices] = useState(() => [0]);
-  const shouldReduceMotion = useReducedMotion();
   const totalSlides = HERO_BACKDROP_SLIDES.length;
   const safeSlide = activeSlide % totalSlides;
 
@@ -65,16 +62,10 @@ export const HeroEditorialBackdrop = memo(({ activeSlide = 0 }) => {
         const isActive = safeSlide === index;
 
         return (
-          <motion.div
+          <div
             key={slide.id}
-            initial={false}
-            animate={{ opacity: isActive ? 1 : 0 }}
-            transition={{
-              duration: shouldReduceMotion ? 0.15 : 0.9,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-            className={`absolute inset-0 will-change-[opacity] ${
-              isActive ? 'z-[2]' : 'z-[1]'
+            className={`absolute inset-0 transition-opacity duration-700 ease-out transform-gpu ${
+              isActive ? 'opacity-100 z-[2]' : 'opacity-0 z-[1]'
             }`}
           >
             <picture className="block w-full h-full">
@@ -100,7 +91,7 @@ export const HeroEditorialBackdrop = memo(({ activeSlide = 0 }) => {
                 className="hero-editorial-photo"
               />
             </picture>
-          </motion.div>
+          </div>
         );
       })}
 
@@ -141,35 +132,33 @@ export const HeroEditorialBackdrop = memo(({ activeSlide = 0 }) => {
 HeroEditorialBackdrop.displayName = 'HeroEditorialBackdrop';
 
 /**
- * Full-page warm cream editorial atmosphere layer for sections below the hero.
+ * Lightweight static editorial background layer (no sticky full-viewport layer).
  */
 export const HomeEditorialBackground = memo(() => {
   return (
     <div className="home-editorial-bg-layer" aria-hidden="true">
-      <div className="home-editorial-bg-sticky">
-        <div className="home-editorial-lower-arch">
-          <svg
-            viewBox="0 0 500 900"
-            fill="none"
-            preserveAspectRatio="xMaxYMid slice"
-            className="w-full h-full"
-          >
-            <path
-              d="M120 900 V360 C120 205 235 105 375 105 C455 105 495 140 500 185"
-              stroke="#C6A66B"
-              strokeOpacity="0.55"
-              strokeWidth="1.25"
-            />
-            <rect
-              x="442"
-              y="90"
-              width="58"
-              height="810"
-              fill="#E9DDCA"
-              fillOpacity="0.45"
-            />
-          </svg>
-        </div>
+      <div className="home-editorial-lower-arch">
+        <svg
+          viewBox="0 0 500 900"
+          fill="none"
+          preserveAspectRatio="xMaxYMid slice"
+          className="w-full h-full"
+        >
+          <path
+            d="M120 900 V360 C120 205 235 105 375 105 C455 105 495 140 500 185"
+            stroke="#C6A66B"
+            strokeOpacity="0.55"
+            strokeWidth="1.25"
+          />
+          <rect
+            x="442"
+            y="90"
+            width="58"
+            height="810"
+            fill="#E9DDCA"
+            fillOpacity="0.45"
+          />
+        </svg>
       </div>
     </div>
   );

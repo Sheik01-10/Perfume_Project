@@ -16,6 +16,9 @@ export const CategoryCard = memo(({ category }) => {
     if (category.type === 'special') {
       return `/shop?special=${category.filterParam}`;
     }
+    if (category.type === 'budget') {
+      return `/shop?budget=${encodeURIComponent(category.filterParam)}`;
+    }
     return '/shop';
   };
 

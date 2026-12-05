@@ -1,13 +1,15 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { quizQuestions } from '../data/quizQuestions';
 import { products } from '../data/products';
 import { ProductCard } from '../components/ProductCard';
+import { useUserProfile } from '../context/UserProfileContext';
 import {
   ArrowLeft,
   RotateCcw,
   Sparkles,
-  CheckCircle2
+  CheckCircle2,
+  LayoutDashboard
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -31,6 +33,7 @@ export const FragranceQuiz = () => {
   const [currentStep, setCurrentStep] = useState(0);
   const [answers, setAnswers] = useState({});
   const [quizCompleted, setQuizCompleted] = useState(false);
+  const { saveQuizProfile } = useUserProfile();
 
   const totalQuestions = quizQuestions.length;
   const currentQ = quizQuestions[currentStep];
@@ -66,7 +69,7 @@ export const FragranceQuiz = () => {
     const intensityChoice = answers[3] || 'Moderate';
     const timeChoice = answers[4] || 'Versatile';
     const occasionChoice = answers[5] || 'Daily';
-    const budgetTier = answers[6] || 'designer';
+    const budgetTier = answers[6] || 'midrange';
     const personality = answers[7] || 'Sophisticated';
 
     let matched = products.filter(p => {
@@ -76,21 +79,24 @@ export const FragranceQuiz = () => {
 
       let budgetMatch = true;
 
-      if (budgetTier === 'budget') budgetMatch = p.price <= 4500;
-      else if (budgetTier === 'designer')
-        budgetMatch = p.price >= 4000 && p.price <= 12000;
+      if (budgetTier === 'affordable' || budgetTier === 'budget') budgetMatch = p.price <= 1000;
+      else if (budgetTier === 'midrange' || budgetTier === 'designer')
+        budgetMatch = p.price >= 1000 && p.price <= 4000;
       else if (budgetTier === 'premium')
-        budgetMatch = p.price >= 9000 && p.price <= 20000;
-      else if (budgetTier === 'niche')
-        budgetMatch = p.price >= 16000;
+        budgetMatch = p.price >= 4000 && p.price <= 12000;
+      else if (budgetTier === 'luxury' || budgetTier === 'niche')
+        budgetMatch = p.price >= 12000;
 
       return familyMatch && budgetMatch;
     });
 
     if (matched.length < 3) {
-      matched = products.filter(p =>
-        p.fragranceFamily.toLowerCase().includes(familyChoice.toLowerCase())
-      ).slice(0, 4);
+      matched = products.filter(p => {
+        if (budgetTier === 'affordable' || budgetTier === 'budget') return p.price <= 1000;
+        if (budgetTier === 'midrange' || budgetTier === 'designer') return p.price >= 1000 && p.price <= 4000;
+        if (budgetTier === 'premium') return p.price >= 4000 && p.price <= 12000;
+        return p.price >= 12000;
+      }).slice(0, 4);
     }
 
     if (matched.length < 3) {
@@ -112,6 +118,17 @@ export const FragranceQuiz = () => {
   }, [answers]);
 
   const progressScale = (currentStep + 1) / totalQuestions;
+
+  useEffect(() => {
+    if (quizCompleted) {
+      saveQuizProfile({
+        profileName: results.profileName,
+        dominantFamily: results.dominantFamily,
+        intensity: results.intensity === 'Light' ? 'Light' : results.intensity === 'Intense' ? 'Intense' : 'Balanced',
+        personality: results.personality,
+      });
+    }
+  }, [quizCompleted, results, saveQuizProfile]);
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-16">
@@ -324,12 +341,21 @@ export const FragranceQuiz = () => {
                   <span>Retake Scent Quiz</span>
                 </button>
 
-                <Link
-                  to={`/shop?family=${encodeURIComponent(results.dominantFamily)}`}
-                  className="inline-block px-6 py-2.5 bg-gold hover:bg-gold-light text-charcoal text-xs uppercase tracking-wider font-semibold rounded-full transition-colors"
-                >
-                  Shop All {results.dominantFamily} Fragrances
-                </Link>
+                <div className="flex flex-wrap gap-3">
+                  <Link
+                    to="/dashboard"
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-charcoal-light hover:bg-ivory/15 text-gold-light border border-gold/40 text-xs uppercase tracking-wider font-semibold rounded-full transition-colors"
+                  >
+                    <LayoutDashboard className="w-3.5 h-3.5" />
+                    <span>View My Dashboard</span>
+                  </Link>
+                  <Link
+                    to={`/shop?family=${encodeURIComponent(results.dominantFamily)}`}
+                    className="inline-block px-6 py-2.5 bg-gold hover:bg-gold-light text-charcoal text-xs uppercase tracking-wider font-semibold rounded-full transition-colors"
+                  >
+                    Shop All {results.dominantFamily} Fragrances
+                  </Link>
+                </div>
               </div>
             </motion.div>
 
