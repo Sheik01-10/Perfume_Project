@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { SlidersHorizontal, ArrowUpDown, Search, X } from 'lucide-react';
-import { products } from '../data/products';
+import { useProducts } from '../context/ProductContext';
 import { brands } from '../data/brands';
 import { ProductGrid } from '../components/ProductGrid';
 import { FilterModal } from '../components/FilterModal';
@@ -35,6 +35,7 @@ function parseBudgetParams(searchParams) {
 }
 
 export const Shop = () => {
+  const { products, loading } = useProducts();
   const [searchParams, setSearchParams] = useSearchParams();
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
@@ -184,7 +185,7 @@ export const Shop = () => {
     }
 
     return result;
-  }, [filters, sortBy]);
+  }, [products, filters, sortBy]);
 
   const hasPriceFilter = filters.minPrice > 300 || filters.maxPrice < 40000;
 
@@ -381,11 +382,18 @@ export const Shop = () => {
           <span>Showing <strong>{filteredProducts.length}</strong> of {products.length} fragrances</span>
         </div>
 
-        <ProductGrid
-          products={filteredProducts}
-          onResetFilters={handleResetFilters}
-          emptyMessage="No perfumes match the selected criteria."
-        />
+        {loading && products.length === 0 ? (
+          <div className="py-20 text-center space-y-3">
+            <div className="w-9 h-9 border-2 border-gold border-t-transparent rounded-full animate-spin mx-auto" />
+            <p className="text-xs text-charcoal/60">Loading curated fragrances from database...</p>
+          </div>
+        ) : (
+          <ProductGrid
+            products={filteredProducts}
+            onResetFilters={handleResetFilters}
+            emptyMessage="No perfumes match the selected criteria."
+          />
+        )}
       </div>
     </motion.div>
   );

@@ -1,4 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { useAuth } from './AuthContext';
+import { userApi } from '../services/api';
 
 const PROFILE_STORAGE_KEY = 'fragrance_hub_ai_profile';
 
@@ -23,6 +25,8 @@ const DEFAULT_PROFILE = {
 const UserProfileContext = createContext(null);
 
 export const UserProfileProvider = ({ children }) => {
+  const { user, isAuthenticated } = useAuth();
+
   const [profile, setProfile] = useState(() => {
     try {
       const saved = localStorage.getItem(PROFILE_STORAGE_KEY);
@@ -41,6 +45,22 @@ export const UserProfileProvider = ({ children }) => {
     }
   });
 
+  // Hydrate AI profile from MongoDB user document when signed in
+  useEffect(() => {
+    if (isAuthenticated && user?.aiProfile && Object.keys(user.aiProfile).length > 0) {
+      setProfile((prev) => ({
+        ...DEFAULT_PROFILE,
+        ...prev,
+        ...user.aiProfile,
+        skinProfile: {
+          ...DEFAULT_PROFILE.skinProfile,
+          ...(prev.skinProfile || {}),
+          ...(user.aiProfile.skinProfile || {}),
+        },
+      }));
+    }
+  }, [isAuthenticated, user?._id]);
+
   useEffect(() => {
     try {
       localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
@@ -48,6 +68,16 @@ export const UserProfileProvider = ({ children }) => {
       // Ignore storage quota issues
     }
   }, [profile]);
+
+  const syncAiProfileToDb = useCallback(
+    (nextProfile) => {
+      if (!isAuthenticated) return;
+      userApi.updateProfile({ aiProfile: nextProfile }).catch(() => {
+        // Non-blocking background sync
+      });
+    },
+    [isAuthenticated]
+  );
 
   const recordProductView = useCallback((productId) => {
     if (!productId) return;
@@ -61,62 +91,94 @@ export const UserProfileProvider = ({ children }) => {
     });
   }, []);
 
-  const updatePreferences = useCallback((patch) => {
-    setProfile((prev) => ({ ...prev, ...patch }));
-  }, []);
+  const updatePreferences = useCallback(
+    (patch) => {
+      setProfile((prev) => {
+        const next = { ...prev, ...patch };
+        syncAiProfileToDb(next);
+        return next;
+      });
+    },
+    [syncAiProfileToDb]
+  );
 
-  const updateSkinProfile = useCallback((skinPatch) => {
-    setProfile((prev) => ({
-      ...prev,
-      skinProfile: { ...prev.skinProfile, ...skinPatch },
-    }));
-  }, []);
+  const updateSkinProfile = useCallback(
+    (skinPatch) => {
+      setProfile((prev) => {
+        const next = {
+          ...prev,
+          skinProfile: { ...prev.skinProfile, ...skinPatch },
+        };
+        syncAiProfileToDb(next);
+        return next;
+      });
+    },
+    [syncAiProfileToDb]
+  );
 
-  const saveQuizProfile = useCallback((quizData) => {
-    setProfile((prev) => ({
-      ...prev,
-      quizProfile: quizData,
-      preferredFamilies: quizData?.dominantFamily
-        ? [...new Set([quizData.dominantFamily, ...prev.preferredFamilies])].slice(0, 4)
-        : prev.preferredFamilies,
-      preferredIntensity: quizData?.intensity || prev.preferredIntensity,
-    }));
-  }, []);
+  const saveQuizProfile = useCallback(
+    (quizData) => {
+      setProfile((prev) => {
+        const next = {
+          ...prev,
+          quizProfile: quizData,
+          preferredFamilies: quizData?.dominantFamily
+            ? [...new Set([quizData.dominantFamily, ...prev.preferredFamilies])].slice(0, 4)
+            : prev.preferredFamilies,
+          preferredIntensity: quizData?.intensity || prev.preferredIntensity,
+        };
+        syncAiProfileToDb(next);
+        return next;
+      });
+    },
+    [syncAiProfileToDb]
+  );
 
-  const togglePriceAlert = useCallback((productId) => {
-    setProfile((prev) => {
-      const exists = prev.priceAlerts.includes(productId);
-      return {
-        ...prev,
-        priceAlerts: exists
-          ? prev.priceAlerts.filter((id) => id !== productId)
-          : [productId, ...prev.priceAlerts],
-      };
-    });
-  }, []);
+  const togglePriceAlert = useCallback(
+    (productId) => {
+      setProfile((prev) => {
+        const exists = prev.priceAlerts.includes(productId);
+        const next = {
+          ...prev,
+          priceAlerts: exists
+            ? prev.priceAlerts.filter((id) => id !== productId)
+            : [productId, ...prev.priceAlerts],
+        };
+        syncAiProfileToDb(next);
+        return next;
+      });
+    },
+    [syncAiProfileToDb]
+  );
 
-  const addUserReview = useCallback((productId, review) => {
-    setProfile((prev) => {
-      const existing = prev.userReviews?.[productId] || [];
-      return {
-        ...prev,
-        userReviews: {
-          ...prev.userReviews,
-          [productId]: [
-            {
-              ...review,
-              createdAt: new Date().toISOString(),
-            },
-            ...existing,
-          ],
-        },
-      };
-    });
-  }, []);
+  const addUserReview = useCallback(
+    (productId, review) => {
+      setProfile((prev) => {
+        const existing = prev.userReviews?.[productId] || [];
+        const next = {
+          ...prev,
+          userReviews: {
+            ...prev.userReviews,
+            [productId]: [
+              {
+                ...review,
+                createdAt: new Date().toISOString(),
+              },
+              ...existing,
+            ],
+          },
+        };
+        syncAiProfileToDb(next);
+        return next;
+      });
+    },
+    [syncAiProfileToDb]
+  );
 
   const resetProfile = useCallback(() => {
     setProfile(DEFAULT_PROFILE);
-  }, []);
+    syncAiProfileToDb(DEFAULT_PROFILE);
+  }, [syncAiProfileToDb]);
 
   const value = useMemo(
     () => ({

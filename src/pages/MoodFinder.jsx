@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { moods } from '../data/moods';
-import { products } from '../data/products';
+import { useProducts } from '../context/ProductContext';
 import { MoodCard } from '../components/MoodCard';
 import { ProductCard } from '../components/ProductCard';
 import { RevealSection } from '../components/Reveal';
@@ -19,6 +19,7 @@ const OCCASIONS = [
 ];
 
 export const MoodFinder = () => {
+  const { products } = useProducts();
   const [searchParams, setSearchParams] = useSearchParams();
   const moodParam = searchParams.get('mood') || 'romantic';
   const [prevMoodParam, setPrevMoodParam] = useState(moodParam);
@@ -48,7 +49,7 @@ export const MoodFinder = () => {
       gender: 'All',
       season: 'All',
     }).slice(0, 8);
-  }, [selectedMood.name, selectedOccasion, maxBudget]);
+  }, [products, selectedMood.name, selectedOccasion, maxBudget]);
 
   return (
     <div className="space-y-12 sm:space-y-16 pb-20 pt-4 sm:pt-8">

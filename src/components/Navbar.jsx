@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, memo } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search,
@@ -11,9 +11,16 @@ import {
   Sparkles,
   ChevronRight,
   LayoutDashboard,
+  Edit3,
+  Package,
+  History,
+  MapPin,
+  LogOut,
+  ChevronDown,
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
+import { useAuth } from '../context/AuthContext';
 import { SearchBar } from './SearchBar';
 import { AuthModal } from './AuthModal';
 
@@ -55,40 +62,18 @@ function isNavLinkActive(link, location) {
 
 export const Navbar = memo(() => {
   const headerRef = useRef(null);
+  const profileDropdownRef = useRef(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [currentUser, setCurrentUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem('fragrance_hub_user');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const [prevRoute, setPrevRoute] = useState('');
 
-  const handleAuthSuccess = (userData) => {
-    setCurrentUser(userData);
-    try {
-      localStorage.setItem('fragrance_hub_user', JSON.stringify(userData));
-    } catch {
-      // Ignore storage failures
-    }
-  };
-
-  const handleSignOut = () => {
-    setCurrentUser(null);
-    try {
-      localStorage.removeItem('fragrance_hub_user');
-    } catch {
-      // Ignore storage failures
-    }
-  };
-
+  const { user: currentUser, isAuthenticated, logout } = useAuth();
   const { totalItemCount, setIsCartOpen } = useCart();
   const { wishlistCount } = useWishlist();
   const location = useLocation();
+  const navigate = useNavigate();
   const currentRoute = `${location.pathname}${location.search}`;
 
   if (prevRoute !== currentRoute) {
@@ -96,7 +81,40 @@ export const Navbar = memo(() => {
     if (isMobileMenuOpen) {
       setIsMobileMenuOpen(false);
     }
+    if (isProfileDropdownOpen) {
+      setIsProfileDropdownOpen(false);
+    }
   }
+
+  useEffect(() => {
+    if (!isProfileDropdownOpen) return undefined;
+
+    const handleClickOutside = (e) => {
+      if (profileDropdownRef.current && !profileDropdownRef.current.contains(e.target)) {
+        setIsProfileDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsProfileDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isProfileDropdownOpen]);
+
+  const handleLogoutClick = () => {
+    setIsProfileDropdownOpen(false);
+    logout();
+    if (location.pathname === '/checkout' || location.pathname === '/profile') {
+      navigate('/');
+    }
+  };
 
   // Zero-re-render scroll listener: updates data-scrolled directly on DOM via rAF
   useEffect(() => {
@@ -283,21 +301,134 @@ export const Navbar = memo(() => {
               </button>
 
               {/* Profile / Login Trigger */}
-              <button
-                type="button"
-                onClick={() => setIsAuthModalOpen(true)}
-                className="p-1.5 sm:p-2 text-charcoal hover:text-gold hover:bg-beige/30 rounded-full transition-colors relative"
-                title={currentUser ? `Signed in as ${currentUser.name}` : 'Account & Login'}
-                aria-label={currentUser ? 'User account' : 'Sign in'}
-              >
-                <User className="w-5 h-5 stroke-[1.8]" />
-                {currentUser && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-1.5 right-1.5 w-2 h-2 bg-gold rounded-full ring-2 ring-ivory"
-                  />
+              <div className="relative" ref={profileDropdownRef}>
+                {isAuthenticated && currentUser ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setIsProfileDropdownOpen((prev) => !prev)}
+                      aria-expanded={isProfileDropdownOpen}
+                      aria-haspopup="menu"
+                      title={`Signed in as ${currentUser.name}`}
+                      aria-label="Open profile menu"
+                      className="flex items-center gap-1.5 pl-1.5 pr-2 py-1 rounded-full bg-gold/15 hover:bg-gold/25 border border-gold/40 text-charcoal transition-colors"
+                    >
+                      <span className="w-7 h-7 rounded-full bg-charcoal text-gold font-serif text-xs font-bold flex items-center justify-center">
+                        {currentUser.name?.charAt(0)?.toUpperCase() || <User className="w-3.5 h-3.5" />}
+                      </span>
+                      <span className="hidden xl:inline text-xs font-semibold max-w-[90px] truncate capitalize">
+                        {currentUser.name?.split(' ')[0]}
+                      </span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 text-charcoal/70 transition-transform duration-200 ${
+                          isProfileDropdownOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+
+                    <AnimatePresence>
+                      {isProfileDropdownOpen && (
+                        <motion.div
+                          initial={{ opacity: 0, y: 8, scale: 0.97 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                          role="menu"
+                          className="absolute right-0 mt-2.5 w-64 bg-white rounded-2xl shadow-2xl border border-gold/30 overflow-hidden z-50"
+                        >
+                          <div className="px-4 py-3.5 bg-[#FAF8F4] border-b border-luxury-border">
+                            <p className="font-serif text-sm font-bold text-charcoal capitalize truncate">
+                              {currentUser.name}
+                            </p>
+                            <p className="text-[11px] text-charcoal/60 truncate">
+                              {currentUser.email}
+                            </p>
+                          </div>
+
+                          <div className="p-2 space-y-0.5 text-xs">
+                            <Link
+                              to="/profile?tab=overview"
+                              onClick={() => setIsProfileDropdownOpen(false)}
+                              className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-charcoal hover:bg-ivory hover:text-gold-dark font-medium transition-colors"
+                            >
+                              <User className="w-4 h-4 text-gold-dark" />
+                              <span>View Profile</span>
+                            </Link>
+                            <Link
+                              to="/profile?tab=edit"
+                              onClick={() => setIsProfileDropdownOpen(false)}
+                              className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-charcoal hover:bg-ivory hover:text-gold-dark font-medium transition-colors"
+                            >
+                              <Edit3 className="w-4 h-4 text-gold-dark" />
+                              <span>Edit Profile</span>
+                            </Link>
+                            <Link
+                              to="/profile?tab=orders"
+                              onClick={() => setIsProfileDropdownOpen(false)}
+                              className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-charcoal hover:bg-ivory hover:text-gold-dark font-medium transition-colors"
+                            >
+                              <Package className="w-4 h-4 text-gold-dark" />
+                              <span>My Orders</span>
+                            </Link>
+                            <Link
+                              to="/profile?tab=history"
+                              onClick={() => setIsProfileDropdownOpen(false)}
+                              className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-charcoal hover:bg-ivory hover:text-gold-dark font-medium transition-colors"
+                            >
+                              <History className="w-4 h-4 text-gold-dark" />
+                              <span>Order History</span>
+                            </Link>
+                            <Link
+                              to="/profile?tab=addresses"
+                              onClick={() => setIsProfileDropdownOpen(false)}
+                              className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-charcoal hover:bg-ivory hover:text-gold-dark font-medium transition-colors"
+                            >
+                              <MapPin className="w-4 h-4 text-gold-dark" />
+                              <span>Saved Addresses</span>
+                            </Link>
+                            <Link
+                              to="/wishlist"
+                              onClick={() => setIsProfileDropdownOpen(false)}
+                              className="flex items-center justify-between px-3 py-2 rounded-xl text-charcoal hover:bg-ivory hover:text-gold-dark font-medium transition-colors"
+                            >
+                              <span className="flex items-center gap-2.5">
+                                <Heart className="w-4 h-4 text-gold-dark" />
+                                <span>Wishlist</span>
+                              </span>
+                              {wishlistCount > 0 && (
+                                <span className="px-1.5 py-0.5 rounded-full bg-gold/20 text-charcoal text-[10px] font-bold">
+                                  {wishlistCount}
+                                </span>
+                              )}
+                            </Link>
+                          </div>
+
+                          <div className="p-2 border-t border-luxury-border bg-ivory/60">
+                            <button
+                              type="button"
+                              onClick={handleLogoutClick}
+                              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors"
+                            >
+                              <LogOut className="w-4 h-4" />
+                              <span>Logout</span>
+                            </button>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setIsAuthModalOpen(true)}
+                    className="p-1.5 sm:p-2 text-charcoal hover:text-gold hover:bg-beige/30 rounded-full transition-colors relative"
+                    title="Account & Login"
+                    aria-label="Sign in"
+                  >
+                    <User className="w-5 h-5 stroke-[1.8]" />
+                  </button>
                 )}
-              </button>
+              </div>
             </div>
           </div>
         </div>
@@ -365,6 +496,35 @@ export const Navbar = memo(() => {
                   </NavLink>
 
                   <div className="pt-4 flex flex-col gap-2">
+                    {isAuthenticated ? (
+                      <>
+                        <Link
+                          to="/profile"
+                          onClick={() => setIsMobileMenuOpen(false)}
+                          className="text-xs font-semibold text-gold-dark hover:text-gold py-1 transition-colors"
+                        >
+                          My Profile &amp; Orders
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsMobileMenuOpen(false);
+                            handleLogoutClick();
+                          }}
+                          className="text-left text-xs font-semibold text-rose-600 py-1 transition-colors"
+                        >
+                          Logout
+                        </button>
+                      </>
+                    ) : (
+                      <Link
+                        to="/login"
+                        onClick={() => setIsMobileMenuOpen(false)}
+                        className="text-xs font-semibold text-gold-dark hover:text-gold py-1 transition-colors"
+                      >
+                        Sign In / Create Account
+                      </Link>
+                    )}
                     <Link
                       to="/about"
                       onClick={() => setIsMobileMenuOpen(false)}
@@ -394,9 +554,6 @@ export const Navbar = memo(() => {
       <AuthModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
-        user={currentUser}
-        onAuthSuccess={handleAuthSuccess}
-        onSignOut={handleSignOut}
       />
 
       {/* Mobile Bottom Navigation Bar */}

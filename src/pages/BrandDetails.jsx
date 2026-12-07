@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 
 import { brands } from '../data/brands';
-import { products } from '../data/products';
+import { useProducts } from '../context/ProductContext';
 import { ProductCard } from '../components/ProductCard';
 
 import {
@@ -54,6 +54,7 @@ const productVariants = {
 
 export const BrandDetails = () => {
   const { brandId } = useParams();
+  const { products } = useProducts();
   const [selectedGender, setSelectedGender] = useState('All');
 
   const brand = useMemo(
@@ -67,7 +68,7 @@ export const BrandDetails = () => {
         p.brandId === brand.id ||
         p.brand.toLowerCase() === brand.name.toLowerCase()
     )
-  ), [brand.id, brand.name]);
+  ), [products, brand.id, brand.name]);
 
   const displayedProducts = useMemo(() => (
     selectedGender === 'All'

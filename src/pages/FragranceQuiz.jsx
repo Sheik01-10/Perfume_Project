@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { quizQuestions } from '../data/quizQuestions';
-import { products } from '../data/products';
+import { useProducts } from '../context/ProductContext';
 import { ProductCard } from '../components/ProductCard';
 import { useUserProfile } from '../context/UserProfileContext';
 import {
@@ -30,6 +30,7 @@ const stagger = {
 };
 
 export const FragranceQuiz = () => {
+  const { products } = useProducts();
   const [currentStep, setCurrentStep] = useState(0);
   const [answers, setAnswers] = useState({});
   const [quizCompleted, setQuizCompleted] = useState(false);
@@ -115,7 +116,7 @@ export const FragranceQuiz = () => {
       matchedProducts: matched.slice(0, 4),
       explanation: `Based on your love for ${familyChoice.toLowerCase()} compositions with ${intensityChoice.toLowerCase()} projection for ${occasionChoice.toLowerCase()} wear, we curated exceptional fragrances featuring signature harmonies of ${familyChoice} accords tailored for your budget.`
     };
-  }, [answers]);
+  }, [products, answers]);
 
   const progressScale = (currentStep + 1) / totalQuestions;
 

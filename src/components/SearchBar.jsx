@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Search, X, TrendingUp, Clock, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { products } from '../data/products';
+import { useProducts } from '../context/ProductContext';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const POPULAR_SEARCHES = [
@@ -18,6 +18,7 @@ const POPULAR_SEARCHES = [
 const RECENT_KEY = 'fragrance_hub_recent_searches';
 
 export const SearchBar = ({ isOpen, onClose, isInline = false }) => {
+  const { products } = useProducts();
   const [query, setQuery] = useState('');
   const [recentSearches, setRecentSearches] = useState(() => {
     try {
@@ -78,7 +79,7 @@ export const SearchBar = ({ isOpen, onClose, isInline = false }) => {
       p.heartNotes.some(n => n.toLowerCase().includes(q)) ||
       p.baseNotes.some(n => n.toLowerCase().includes(q))
     )).slice(0, 4);
-  }, [query]);
+  }, [products, query]);
 
   const content = (
     <div ref={containerRef} className="w-full max-w-2xl mx-auto bg-white rounded-2xl shadow-2xl border border-luxury-border overflow-hidden">

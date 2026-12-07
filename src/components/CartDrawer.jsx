@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Plus, Minus, Trash2, ShoppingBag, ArrowRight, Tag, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
+import { useAuth } from '../context/AuthContext';
 
 export const CartDrawer = () => {
   const {
@@ -17,11 +18,28 @@ export const CartDrawer = () => {
     total,
     appliedCoupon,
     applyCoupon,
-    removeCoupon
+    removeCoupon,
+    showToast
   } = useCart();
 
+  const { isAuthenticated } = useAuth();
   const [couponInput, setCouponInput] = useState('');
   const navigate = useNavigate();
+
+  const handleCheckoutClick = () => {
+    setIsCartOpen(false);
+    if (!isAuthenticated) {
+      showToast('Please sign in to proceed with checkout.', 'info');
+      navigate('/login', {
+        state: {
+          from: '/checkout',
+          message: 'Please sign in or create an account to complete your order.',
+        },
+      });
+      return;
+    }
+    navigate('/checkout');
+  };
 
   const handleApplyCoupon = (e) => {
     e.preventDefault();
@@ -260,10 +278,7 @@ export const CartDrawer = () => {
                       View Cart
                     </button>
                     <button
-                      onClick={() => {
-                        setIsCartOpen(false);
-                        navigate('/checkout');
-                      }}
+                      onClick={handleCheckoutClick}
                       className="w-full py-3 px-4 bg-charcoal text-ivory text-xs uppercase tracking-wider font-semibold rounded-xl hover:bg-gold transition-colors flex items-center justify-center gap-1.5"
                     >
                       <span>Checkout</span>

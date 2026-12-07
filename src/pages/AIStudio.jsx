@@ -15,7 +15,7 @@ import {
   Send,
   LayoutDashboard,
 } from 'lucide-react';
-import { products } from '../data/products';
+import { useProducts } from '../context/ProductContext';
 import { moods } from '../data/moods';
 import { ProductCard } from '../components/ProductCard';
 import { PriceTrendChart } from '../components/PriceTrendChart';
@@ -57,6 +57,7 @@ const OCCASIONS = [
 const SEASONS = ['All', 'Spring', 'Summer', 'Autumn', 'Winter'];
 
 export const AIStudio = () => {
+  const { products, loading } = useProducts();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = searchParams.get('tab') || 'recommend';
   const activeTab = AI_TABS.some((t) => t.id === initialTab) ? initialTab : 'recommend';
@@ -89,11 +90,11 @@ export const AIStudio = () => {
 
   // Similar Detector / NLP / Price selected product
   const [selectedProductId, setSelectedProductId] = useState(
-    () => searchParams.get('product') || products[0].id
+    () => searchParams.get('product') || ''
   );
   const selectedProduct = useMemo(
-    () => products.find((p) => p.id === selectedProductId) || products[0],
-    [selectedProductId]
+    () => products.find((p) => p.id === selectedProductId) || products[0] || null,
+    [products, selectedProductId]
   );
 
   // Live NLP sandbox state
@@ -116,40 +117,42 @@ export const AIStudio = () => {
         },
         8
       ),
-    [profile, wishlistItems, cartItems]
+    [products, profile, wishlistItems, cartItems]
   );
 
   // 2. Smart Fragrance Finder
   const smartMatches = useMemo(
     () => findSmartFragrances(products, finderCriteria).slice(0, 8),
-    [finderCriteria]
+    [products, finderCriteria]
   );
 
   // 3. Skin Chemistry Suggestions
   const skinMatches = useMemo(
     () => getSkinChemistrySuggestions(products, profile.skinProfile, 8),
-    [profile.skinProfile]
+    [products, profile.skinProfile]
   );
 
   // 4. Similar Perfume Detection
   const similarResults = useMemo(
-    () => findSimilarPerfumes(selectedProduct, products, 6),
-    [selectedProduct]
+    () => (selectedProduct ? findSimilarPerfumes(selectedProduct, products, 6) : []),
+    [selectedProduct, products]
   );
 
   // 5. NLP Review Analysis
   const nlpAnalysis = useMemo(
     () =>
-      analyzeProductReviews(
-        selectedProduct,
-        profile.userReviews?.[selectedProduct.id] || []
-      ),
+      selectedProduct
+        ? analyzeProductReviews(
+            selectedProduct,
+            profile.userReviews?.[selectedProduct.id] || []
+          )
+        : null,
     [selectedProduct, profile.userReviews]
   );
 
   // 6. Price Prediction
   const selectedPriceForecast = useMemo(
-    () => predictPriceTrend(selectedProduct),
+    () => (selectedProduct ? predictPriceTrend(selectedProduct) : null),
     [selectedProduct]
   );
 
@@ -162,7 +165,7 @@ export const AIStudio = () => {
         return bScore - aScore || b.forecast.discountPct - a.forecast.discountPct;
       })
       .slice(0, 6);
-  }, []);
+  }, [products]);
 
   const toggleFamily = (fam) => {
     const exists = profile.preferredFamilies.includes(fam);
@@ -184,7 +187,7 @@ export const AIStudio = () => {
 
   const handlePublishReview = (e) => {
     e.preventDefault();
-    if (!sandboxText.trim()) return;
+    if (!sandboxText.trim() || !selectedProduct) return;
     addUserReview(selectedProduct.id, {
       author: 'You (Fragrance Hub Member)',
       city: 'Live Review',
@@ -195,7 +198,16 @@ export const AIStudio = () => {
     showToast('Review analyzed by NLP & added to product insights!');
   };
 
-  const isAlertActive = profile.priceAlerts.includes(selectedProduct.id);
+  const isAlertActive = selectedProduct ? profile.priceAlerts.includes(selectedProduct.id) : false;
+
+  if (loading && !selectedProduct) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 text-center space-y-3">
+        <div className="w-10 h-10 border-2 border-gold border-t-transparent rounded-full animate-spin mx-auto" />
+        <p className="text-sm text-charcoal/60">Loading AI Scent Studio catalog...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-10 pb-24">

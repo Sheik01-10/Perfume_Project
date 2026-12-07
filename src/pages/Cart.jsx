@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useCart } from '../context/CartContext';
+import { useAuth } from '../context/AuthContext';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -36,11 +37,27 @@ export const Cart = () => {
     total,
     appliedCoupon,
     applyCoupon,
-    removeCoupon
+    removeCoupon,
+    showToast
   } = useCart();
 
+  const { isAuthenticated } = useAuth();
   const [couponInput, setCouponInput] = useState('');
   const navigate = useNavigate();
+
+  const handleProceedToCheckout = () => {
+    if (!isAuthenticated) {
+      showToast('Please sign in to proceed with checkout.', 'info');
+      navigate('/login', {
+        state: {
+          from: '/checkout',
+          message: 'Please sign in or create an account to complete your order.',
+        },
+      });
+      return;
+    }
+    navigate('/checkout');
+  };
 
   const handleApplyCoupon = (e) => {
     e.preventDefault();
@@ -380,7 +397,7 @@ export const Cart = () => {
             whileHover={{ y: -2 }}
             whileTap={{ scale: 0.98 }}
             transition={{ duration: 0.18 }}
-            onClick={() => navigate('/checkout')}
+            onClick={handleProceedToCheckout}
             className="w-full py-4 bg-charcoal hover:bg-gold text-ivory text-xs uppercase tracking-widest font-semibold rounded-2xl transition-colors shadow-md flex items-center justify-center gap-2 transform-gpu"
           >
             <span>Proceed to Checkout</span>

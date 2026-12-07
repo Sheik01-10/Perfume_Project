@@ -1,6 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useCart } from '../context/CartContext';
+import { useAuth } from '../context/AuthContext';
+import { useProducts } from '../context/ProductContext';
 import { useLenis } from '../context/LenisContext';
+import { orderApi } from '../services/api';
 import { Link } from 'react-router-dom';
 import confetti from 'canvas-confetti';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -10,7 +13,8 @@ import {
   Smartphone,
   Banknote,
   ArrowRight,
-  ArrowLeft
+  ArrowLeft,
+  MapPin,
 } from 'lucide-react';
 
 const fadeUp = {
@@ -46,31 +50,69 @@ export const Checkout = () => {
     deliveryFee,
     total,
     clearCart,
-    appliedCoupon
+    appliedCoupon,
+    showToast,
   } = useCart();
 
+  const { user, refreshUser } = useAuth();
+  const { refreshProducts } = useProducts();
   const lenisRef = useLenis();
 
+  const defaultAddress =
+    user?.savedAddresses?.find((a) => a.isDefault) || user?.savedAddresses?.[0] || null;
+
   const [formData, setFormData] = useState({
-    fullName: '',
-    email: '',
-    phone: '',
-    street: '',
-    city: '',
-    state: '',
-    pincode: '',
+    fullName: defaultAddress?.fullName || user?.name || '',
+    email: user?.email || '',
+    phone: defaultAddress?.phone || user?.phone || '',
+    street: defaultAddress?.street || '',
+    city: defaultAddress?.city || '',
+    state: defaultAddress?.state || '',
+    pincode: defaultAddress?.pincode || '',
     deliveryMethod: 'express',
     paymentMethod: 'upi',
     upiId: '',
     cardNumber: '',
     cardExpiry: '',
     cardCvv: '',
-    notes: ''
+    notes: '',
   });
 
+  const [saveAddress, setSaveAddress] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [orderError, setOrderError] = useState('');
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [placedOrder, setPlacedOrder] = useState(null);
   const [errors, setErrors] = useState({});
+
+  useEffect(() => {
+    if (!user) return;
+    const addr =
+      user.savedAddresses?.find((a) => a.isDefault) || user.savedAddresses?.[0];
+    setFormData((prev) => ({
+      ...prev,
+      fullName: prev.fullName || addr?.fullName || user.name || '',
+      email: prev.email || user.email || '',
+      phone: prev.phone || addr?.phone || user.phone || '',
+      street: prev.street || addr?.street || '',
+      city: prev.city || addr?.city || '',
+      state: prev.state || addr?.state || '',
+      pincode: prev.pincode || addr?.pincode || '',
+    }));
+  }, [user]);
+
+  const applySavedAddress = (addr) => {
+    setFormData((prev) => ({
+      ...prev,
+      fullName: addr.fullName || prev.fullName,
+      phone: addr.phone || prev.phone,
+      street: addr.street || '',
+      city: addr.city || '',
+      state: addr.state || '',
+      pincode: addr.pincode || '',
+    }));
+    setErrors({});
+  };
 
   const scrollToPosition = (y) => {
     const lenis = lenisRef?.current;
@@ -121,8 +163,9 @@ export const Checkout = () => {
     return newErrors;
   };
 
-  const handleSubmitOrder = (e) => {
+  const handleSubmitOrder = async (e) => {
     e.preventDefault();
+    setOrderError('');
 
     const formErrors = validateForm();
 
@@ -132,39 +175,92 @@ export const Checkout = () => {
       return;
     }
 
-    const orderNumber = `FH-${Math.floor(100000 + Math.random() * 900000)}`;
-
-    const orderDetails = {
-      orderNumber,
-      date: new Date().toLocaleDateString('en-IN', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric'
-      }),
-      customer: formData,
-      items: [...cartItems],
-      total,
-      subtotal,
-      couponDiscount,
-      deliveryFee
-    };
-
-    setPlacedOrder(orderDetails);
-    setOrderSuccess(true);
-    clearCart();
-
+    setSubmitting(true);
     try {
-      confetti({
-        particleCount: 120,
-        spread: 70,
-        origin: { y: 0.6 },
-        colors: ['#C4A46A', '#171717', '#E8DDCB', '#FFD700']
-      });
-    } catch {
-      // Safe fallback
-    }
+      const payload = {
+        items: cartItems.map((item) => ({
+          productId: item.productId || item.product?.id,
+          size: item.size,
+          quantity: item.quantity,
+        })),
+        shippingAddress: {
+          fullName: formData.fullName.trim(),
+          email: formData.email.trim(),
+          phone: formData.phone.trim(),
+          street: formData.street.trim(),
+          city: formData.city.trim(),
+          state: formData.state.trim(),
+          pincode: formData.pincode.trim(),
+        },
+        deliveryMethod: formData.deliveryMethod,
+        paymentMethod: formData.paymentMethod,
+        paymentDetails: {
+          upiId: formData.upiId,
+          cardNumber: formData.cardNumber,
+        },
+        couponCode: appliedCoupon?.code || null,
+        notes: formData.notes,
+        saveAddress,
+      };
 
-    scrollToPosition(0);
+      const data = await orderApi.create(payload);
+      const created = data.order;
+
+      const orderDetails = {
+        orderNumber: created.orderNumber,
+        date: new Date(created.createdAt || Date.now()).toLocaleDateString('en-IN', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        }),
+        customer: {
+          ...formData,
+          ...created.shippingAddress,
+          paymentMethod: created.paymentMethod,
+        },
+        items: created.items.map((item, idx) => ({
+          itemKey: `${item.productId}-${item.size}-${idx}`,
+          product: {
+            name: item.name,
+            brand: item.brand,
+            image: item.image,
+          },
+          size: item.size,
+          price: item.price,
+          quantity: item.quantity,
+        })),
+        total: created.total,
+        subtotal: created.subtotal,
+        couponDiscount: created.couponDiscount,
+        deliveryFee: created.deliveryFee,
+      };
+
+      setPlacedOrder(orderDetails);
+      setOrderSuccess(true);
+      clearCart();
+      refreshProducts();
+      refreshUser();
+      showToast(`Order ${created.orderNumber} confirmed!`);
+
+      try {
+        confetti({
+          particleCount: 120,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: ['#C4A46A', '#171717', '#E8DDCB', '#FFD700'],
+        });
+      } catch {
+        // Safe fallback
+      }
+
+      scrollToPosition(0);
+    } catch (err) {
+      setOrderError(err.message || 'Unable to place your order. Please try again.');
+      showToast(err.message || 'Failed to place order', 'error');
+      scrollToPosition(100);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const inputClass = (field) =>
@@ -295,6 +391,16 @@ export const Checkout = () => {
               whileHover={{ y: -3, scale: 1.02 }}
               whileTap={{ scale: 0.97 }}
               transition={{ duration: 0.18 }}
+              to="/profile?tab=orders"
+              className="px-8 py-3.5 bg-gold text-charcoal hover:bg-gold-light rounded-full text-xs uppercase tracking-widest font-bold transition-colors shadow-md transform-gpu"
+            >
+              View My Orders
+            </MotionLink>
+
+            <MotionLink
+              whileHover={{ y: -3, scale: 1.02 }}
+              whileTap={{ scale: 0.97 }}
+              transition={{ duration: 0.18 }}
               to="/shop"
               className="px-8 py-3.5 bg-charcoal text-ivory hover:bg-gold rounded-full text-xs uppercase tracking-widest font-semibold transition-colors shadow-md transform-gpu"
             >
@@ -384,11 +490,40 @@ export const Checkout = () => {
       >
         {/* LEFT SIDE */}
         <div className="lg:col-span-8 space-y-8">
+          {orderError && (
+            <div
+              role="alert"
+              className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium"
+            >
+              {orderError}
+            </div>
+          )}
+
           {/* CUSTOMER DETAILS */}
           <motion.section {...sectionAnimation} className={cardClass}>
-            <h3 className="font-serif text-xl font-bold text-charcoal pb-3 border-b border-luxury-border">
-              1. Customer & Delivery Address
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-luxury-border">
+              <h3 className="font-serif text-xl font-bold text-charcoal">
+                1. Customer & Delivery Address
+              </h3>
+              {user?.savedAddresses?.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-charcoal/50 flex items-center gap-1 mr-1">
+                    <MapPin className="w-3 h-3 text-gold" />
+                    Saved:
+                  </span>
+                  {user.savedAddresses.map((addr) => (
+                    <button
+                      key={addr._id}
+                      type="button"
+                      onClick={() => applySavedAddress(addr)}
+                      className="px-2.5 py-1 rounded-full bg-ivory hover:bg-gold/15 border border-luxury-border hover:border-gold text-[11px] font-semibold text-charcoal transition-colors"
+                    >
+                      {addr.label || addr.city}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {[
@@ -465,6 +600,16 @@ export const Checkout = () => {
                 </div>
               ))}
             </div>
+
+            <label className="inline-flex items-center gap-2 text-xs text-charcoal/80 cursor-pointer pt-1">
+              <input
+                type="checkbox"
+                checked={saveAddress}
+                onChange={(e) => setSaveAddress(e.target.checked)}
+                className="accent-gold"
+              />
+              <span>Save this delivery address to my Fragrance Hub profile</span>
+            </label>
           </motion.section>
 
           {/* DELIVERY SELECTION */}
@@ -794,12 +939,13 @@ export const Checkout = () => {
           {/* PLACE ORDER */}
           <motion.button
             type="submit"
+            disabled={submitting}
             whileHover={{ scale: 1.02, y: -2 }}
             whileTap={{ scale: 0.97 }}
             transition={{ duration: 0.18 }}
-            className="w-full py-4 bg-charcoal hover:bg-gold text-ivory text-xs uppercase tracking-widest font-semibold rounded-2xl shadow-lg transition-colors flex items-center justify-center gap-2 transform-gpu"
+            className="w-full py-4 bg-charcoal hover:bg-gold disabled:opacity-60 text-ivory text-xs uppercase tracking-widest font-semibold rounded-2xl shadow-lg transition-colors flex items-center justify-center gap-2 transform-gpu"
           >
-            <span>Confirm & Place Demo Order</span>
+            <span>{submitting ? 'Placing Your Order...' : 'Confirm & Place Demo Order'}</span>
             <ArrowRight className="w-4 h-4" />
           </motion.button>
 

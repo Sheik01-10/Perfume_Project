@@ -1,19 +1,27 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { products } from '../data/products';
-
-const productMap = new Map(products.map((p) => [p.id, p]));
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+} from 'react';
+import { useProducts } from './ProductContext';
+import { useAuth } from './AuthContext';
+import { useShowToast, useToast } from './ToastContext';
+import { userApi } from '../services/api';
 
 const CartContext = createContext();
 const CartActionsContext = createContext();
-const ToastContext = createContext();
 
 const CART_STORAGE_KEY = 'fragrance_hub_cart';
 const COUPON_STORAGE_KEY = 'fragrance_hub_coupon';
 
 export const VALID_COUPONS = {
-  'FRAGRANCE20': { discountPercent: 20, description: '20% Off on entire luxury order' },
-  'WELCOME10': { discountPercent: 10, description: '10% Off Welcome Voucher' },
-  'SCENT500': { flatDiscount: 500, description: 'Flat ₹500 off on orders above ₹3,000' }
+  FRAGRANCE20: { discountPercent: 20, description: '20% Off on entire luxury order' },
+  WELCOME10: { discountPercent: 10, description: '10% Off Welcome Voucher' },
+  SCENT500: { flatDiscount: 500, description: 'Flat ₹500 off on orders above ₹3,000' },
 };
 
 export const calculateSizePrice = (basePrice, size) => {
@@ -26,17 +34,24 @@ export const calculateSizePrice = (basePrice, size) => {
   return basePrice;
 };
 
+const serializeForApi = (items) =>
+  items.map((item) => ({
+    productId: item.productId || item.product?.id,
+    size: item.size,
+    quantity: item.quantity,
+  }));
+
 export const CartProvider = ({ children }) => {
+  const { productMap } = useProducts();
+  const { isAuthenticated, loading: authLoading } = useAuth();
+  const showToast = useShowToast();
+
   const [cartItems, setCartItems] = useState(() => {
     try {
       const saved = localStorage.getItem(CART_STORAGE_KEY);
       if (!saved) return [];
       const parsed = JSON.parse(saved);
-      if (!Array.isArray(parsed)) return [];
-      return parsed.map((item) => {
-        const latestProduct = productMap.get(item.productId || item.product?.id);
-        return latestProduct ? { ...item, product: latestProduct } : item;
-      });
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
     }
@@ -52,18 +67,44 @@ export const CartProvider = ({ children }) => {
   });
 
   const [isCartOpen, setIsCartOpen] = useState(false);
-  const [toastMessage, setToastMessage] = useState(null);
-  const toastTimerRef = useRef(null);
 
+  const cartItemsRef = useRef(cartItems);
+  cartItemsRef.current = cartItems;
+  const appliedCouponRef = useRef(appliedCoupon);
+  appliedCouponRef.current = appliedCoupon;
+  const wasAuthenticatedRef = useRef(false);
+
+  // Enrich cart items with latest MongoDB product details when catalog loads
   useEffect(() => {
+    if (productMap.size === 0) return;
+    setCartItems((prev) =>
+      prev.map((item) => {
+        const pid = item.productId || item.product?.id;
+        const latest = productMap.get(pid);
+        if (!latest) return item;
+        return {
+          ...item,
+          productId: latest.id,
+          product: latest,
+          price: calculateSizePrice(latest.price, item.size),
+          originalPrice: calculateSizePrice(latest.originalPrice, item.size),
+        };
+      })
+    );
+  }, [productMap]);
+
+  // Persist guest cart to localStorage (only when unauthenticated)
+  useEffect(() => {
+    if (isAuthenticated) return;
     try {
       localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems));
     } catch (e) {
-      console.error("Failed to persist cart", e);
+      console.error('Failed to persist cart', e);
     }
-  }, [cartItems]);
+  }, [cartItems, isAuthenticated]);
 
   useEffect(() => {
+    if (isAuthenticated) return;
     try {
       if (appliedCoupon) {
         localStorage.setItem(COUPON_STORAGE_KEY, JSON.stringify(appliedCoupon));
@@ -71,103 +112,173 @@ export const CartProvider = ({ children }) => {
         localStorage.removeItem(COUPON_STORAGE_KEY);
       }
     } catch (e) {
-      console.error("Failed to persist coupon", e);
+      console.error('Failed to persist coupon', e);
     }
-  }, [appliedCoupon]);
+  }, [appliedCoupon, isAuthenticated]);
 
+  // Sync cart with MongoDB upon authentication state changes
   useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current);
+    if (authLoading) return;
+
+    const syncCartOnLogin = async () => {
+      try {
+        const guestItems = cartItemsRef.current;
+        const guestCoupon = appliedCouponRef.current;
+
+        const data =
+          guestItems.length > 0
+            ? await userApi.mergeCart({
+                items: serializeForApi(guestItems),
+                appliedCouponCode: guestCoupon?.code || null,
+              })
+            : await userApi.getCart();
+
+        setCartItems(Array.isArray(data.items) ? data.items : []);
+        if (data.appliedCouponCode && VALID_COUPONS[data.appliedCouponCode]) {
+          setAppliedCoupon({
+            code: data.appliedCouponCode,
+            ...VALID_COUPONS[data.appliedCouponCode],
+          });
+        } else {
+          setAppliedCoupon(null);
+        }
+
+        localStorage.removeItem(CART_STORAGE_KEY);
+        localStorage.removeItem(COUPON_STORAGE_KEY);
+      } catch (err) {
+        console.error('Failed to sync cart with server:', err.message);
       }
     };
-  }, []);
 
-  const showToast = useCallback((message, type = 'success') => {
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current);
+    if (isAuthenticated && !wasAuthenticatedRef.current) {
+      wasAuthenticatedRef.current = true;
+      syncCartOnLogin();
+    } else if (!isAuthenticated && wasAuthenticatedRef.current) {
+      wasAuthenticatedRef.current = false;
+      setCartItems([]);
+      setAppliedCoupon(null);
+      localStorage.removeItem(CART_STORAGE_KEY);
+      localStorage.removeItem(COUPON_STORAGE_KEY);
     }
-    setToastMessage({ message, type, id: Date.now() });
-    toastTimerRef.current = setTimeout(() => {
-      setToastMessage(null);
-      toastTimerRef.current = null;
-    }, 3000);
-  }, []);
+  }, [isAuthenticated, authLoading]);
 
-  const addToCart = useCallback((product, selectedSize = 100, quantity = 1, openDrawer = true) => {
-    const itemPrice = calculateSizePrice(product.price, selectedSize);
-    const itemKey = `${product.id}-${selectedSize}`;
-
-    setCartItems(prev => {
-      const existingIndex = prev.findIndex(item => item.itemKey === itemKey);
-      if (existingIndex > -1) {
-        const updated = [...prev];
-        updated[existingIndex] = {
-          ...updated[existingIndex],
-          quantity: updated[existingIndex].quantity + quantity
-        };
-        return updated;
+  const persistRemoteCart = useCallback(
+    async (nextItems, nextCouponCode) => {
+      if (!isAuthenticated) return;
+      try {
+        await userApi.updateCart({
+          items: serializeForApi(nextItems),
+          appliedCouponCode: nextCouponCode ?? null,
+        });
+      } catch (err) {
+        console.error('Failed to update remote cart:', err.message);
       }
-      return [
-        ...prev,
-        {
-          itemKey,
-          productId: product.id,
-          product,
-          size: selectedSize,
-          price: itemPrice,
-          originalPrice: calculateSizePrice(product.originalPrice, selectedSize),
-          quantity
-        }
-      ];
-    });
+    },
+    [isAuthenticated]
+  );
 
-    showToast(`Added ${product.name} (${selectedSize}ml) to cart`);
-    if (openDrawer) {
-      setIsCartOpen(true);
-    }
-  }, [showToast]);
+  const addToCart = useCallback(
+    (product, selectedSize = 100, quantity = 1, openDrawer = true) => {
+      const itemPrice = calculateSizePrice(product.price, selectedSize);
+      const itemKey = `${product.id}-${selectedSize}`;
 
-  const removeFromCart = useCallback((itemKey) => {
-    setCartItems(prev => prev.filter(item => item.itemKey !== itemKey));
-    showToast("Item removed from cart", "info");
-  }, [showToast]);
+      const prev = cartItemsRef.current;
+      const existingIndex = prev.findIndex((item) => item.itemKey === itemKey);
+      let nextItems;
+      if (existingIndex > -1) {
+        nextItems = [...prev];
+        nextItems[existingIndex] = {
+          ...nextItems[existingIndex],
+          quantity: nextItems[existingIndex].quantity + quantity,
+        };
+      } else {
+        nextItems = [
+          ...prev,
+          {
+            itemKey,
+            productId: product.id,
+            product,
+            size: selectedSize,
+            price: itemPrice,
+            originalPrice: calculateSizePrice(product.originalPrice, selectedSize),
+            quantity,
+          },
+        ];
+      }
 
-  const updateQuantity = useCallback((itemKey, newQuantity) => {
-    if (newQuantity <= 0) {
-      removeFromCart(itemKey);
-      return;
-    }
-    setCartItems(prev =>
-      prev.map(item =>
+      setCartItems(nextItems);
+      persistRemoteCart(nextItems, appliedCouponRef.current?.code || null);
+
+      showToast(`Added ${product.name} (${selectedSize}ml) to cart`);
+      if (openDrawer) {
+        setIsCartOpen(true);
+      }
+    },
+    [persistRemoteCart, showToast]
+  );
+
+  const removeFromCart = useCallback(
+    (itemKey) => {
+      const nextItems = cartItemsRef.current.filter((item) => item.itemKey !== itemKey);
+      setCartItems(nextItems);
+      persistRemoteCart(nextItems, appliedCouponRef.current?.code || null);
+      showToast('Item removed from cart', 'info');
+    },
+    [persistRemoteCart, showToast]
+  );
+
+  const updateQuantity = useCallback(
+    (itemKey, newQuantity) => {
+      if (newQuantity <= 0) {
+        removeFromCart(itemKey);
+        return;
+      }
+      const nextItems = cartItemsRef.current.map((item) =>
         item.itemKey === itemKey ? { ...item, quantity: newQuantity } : item
-      )
-    );
-  }, [removeFromCart]);
+      );
+      setCartItems(nextItems);
+      persistRemoteCart(nextItems, appliedCouponRef.current?.code || null);
+    },
+    [persistRemoteCart, removeFromCart]
+  );
 
   const clearCart = useCallback(() => {
     setCartItems([]);
     setAppliedCoupon(null);
-  }, []);
-
-  const applyCoupon = useCallback((code) => {
-    const cleanCode = code.trim().toUpperCase();
-    if (VALID_COUPONS[cleanCode]) {
-      setAppliedCoupon({
-        code: cleanCode,
-        ...VALID_COUPONS[cleanCode]
+    if (isAuthenticated) {
+      userApi.clearCart().catch((err) => {
+        console.error('Failed to clear remote cart:', err.message);
       });
-      showToast(`Coupon '${cleanCode}' applied successfully!`);
-      return { success: true, message: `Applied ${cleanCode}` };
+    } else {
+      localStorage.removeItem(CART_STORAGE_KEY);
+      localStorage.removeItem(COUPON_STORAGE_KEY);
     }
-    showToast("Invalid coupon code. Try FRAGRANCE20 or WELCOME10", "error");
-    return { success: false, message: "Invalid coupon code" };
-  }, [showToast]);
+  }, [isAuthenticated]);
+
+  const applyCoupon = useCallback(
+    (code) => {
+      const cleanCode = code.trim().toUpperCase();
+      if (VALID_COUPONS[cleanCode]) {
+        const nextCoupon = {
+          code: cleanCode,
+          ...VALID_COUPONS[cleanCode],
+        };
+        setAppliedCoupon(nextCoupon);
+        persistRemoteCart(cartItemsRef.current, cleanCode);
+        showToast(`Coupon '${cleanCode}' applied successfully!`);
+        return { success: true, message: `Applied ${cleanCode}` };
+      }
+      showToast('Invalid coupon code. Try FRAGRANCE20 or WELCOME10', 'error');
+      return { success: false, message: 'Invalid coupon code' };
+    },
+    [persistRemoteCart, showToast]
+  );
 
   const removeCoupon = useCallback(() => {
     setAppliedCoupon(null);
-    showToast("Coupon removed", "info");
-  }, [showToast]);
+    persistRemoteCart(cartItemsRef.current, null);
+    showToast('Coupon removed', 'info');
+  }, [persistRemoteCart, showToast]);
 
   const { subtotal, couponDiscount, deliveryFee, total, totalItemCount } = useMemo(() => {
     const sub = cartItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
@@ -190,65 +301,75 @@ export const CartProvider = ({ children }) => {
       couponDiscount: discount,
       deliveryFee: delivery,
       total: grandTotal,
-      totalItemCount: count
+      totalItemCount: count,
     };
   }, [cartItems, appliedCoupon]);
 
-  const actionsValue = useMemo(() => ({
-    setIsCartOpen,
-    addToCart,
-    updateQuantity,
-    removeFromCart,
-    clearCart,
-    applyCoupon,
-    removeCoupon,
-    showToast,
-    calculateSizePrice
-  }), [addToCart, updateQuantity, removeFromCart, clearCart, applyCoupon, removeCoupon, showToast]);
+  const actionsValue = useMemo(
+    () => ({
+      setIsCartOpen,
+      addToCart,
+      updateQuantity,
+      removeFromCart,
+      clearCart,
+      applyCoupon,
+      removeCoupon,
+      showToast,
+      calculateSizePrice,
+    }),
+    [
+      addToCart,
+      updateQuantity,
+      removeFromCart,
+      clearCart,
+      applyCoupon,
+      removeCoupon,
+      showToast,
+    ]
+  );
 
-  const cartValue = useMemo(() => ({
-    cartItems,
-    isCartOpen,
-    setIsCartOpen,
-    addToCart,
-    updateQuantity,
-    removeFromCart,
-    clearCart,
-    appliedCoupon,
-    applyCoupon,
-    removeCoupon,
-    subtotal,
-    couponDiscount,
-    deliveryFee,
-    total,
-    totalItemCount,
-    showToast,
-    calculateSizePrice
-  }), [
-    cartItems,
-    isCartOpen,
-    addToCart,
-    updateQuantity,
-    removeFromCart,
-    clearCart,
-    appliedCoupon,
-    applyCoupon,
-    removeCoupon,
-    subtotal,
-    couponDiscount,
-    deliveryFee,
-    total,
-    totalItemCount,
-    showToast
-  ]);
+  const cartValue = useMemo(
+    () => ({
+      cartItems,
+      isCartOpen,
+      setIsCartOpen,
+      addToCart,
+      updateQuantity,
+      removeFromCart,
+      clearCart,
+      appliedCoupon,
+      applyCoupon,
+      removeCoupon,
+      subtotal,
+      couponDiscount,
+      deliveryFee,
+      total,
+      totalItemCount,
+      showToast,
+      calculateSizePrice,
+    }),
+    [
+      cartItems,
+      isCartOpen,
+      addToCart,
+      updateQuantity,
+      removeFromCart,
+      clearCart,
+      appliedCoupon,
+      applyCoupon,
+      removeCoupon,
+      subtotal,
+      couponDiscount,
+      deliveryFee,
+      total,
+      totalItemCount,
+      showToast,
+    ]
+  );
 
   return (
     <CartActionsContext.Provider value={actionsValue}>
-      <CartContext.Provider value={cartValue}>
-        <ToastContext.Provider value={toastMessage}>
-          {children}
-        </ToastContext.Provider>
-      </CartContext.Provider>
+      <CartContext.Provider value={cartValue}>{children}</CartContext.Provider>
     </CartActionsContext.Provider>
   );
 };
@@ -256,7 +377,7 @@ export const CartProvider = ({ children }) => {
 export const useCart = () => {
   const context = useContext(CartContext);
   if (!context) {
-    throw new Error("useCart must be used within a CartProvider");
+    throw new Error('useCart must be used within a CartProvider');
   }
   return context;
 };
@@ -264,9 +385,9 @@ export const useCart = () => {
 export const useCartActions = () => {
   const context = useContext(CartActionsContext);
   if (!context) {
-    throw new Error("useCartActions must be used within a CartProvider");
+    throw new Error('useCartActions must be used within a CartProvider');
   }
   return context;
 };
 
-export const useToast = () => useContext(ToastContext);
+export { useToast };

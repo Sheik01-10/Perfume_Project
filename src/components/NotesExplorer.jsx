@@ -1,11 +1,12 @@
 import React, { useState, useMemo, memo } from 'react';
 import { noteCategories, fragranceNotes } from '../data/notes';
-import { products } from '../data/products';
+import { useProducts } from '../context/ProductContext';
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ProductCard } from './ProductCard';
 
 export const NotesExplorer = memo(() => {
+  const { products } = useProducts();
   const [activeTab, setActiveTab] = useState('all'); // 'all', 'top', 'heart', 'base'
   const [selectedNote, setSelectedNote] = useState(fragranceNotes[0]); // default Bergamot
 
@@ -27,7 +28,7 @@ export const NotesExplorer = memo(() => {
     return products.filter(p =>
       matchesList(p.topNotes) || matchesList(p.heartNotes) || matchesList(p.baseNotes)
     ).slice(0, 4);
-  }, [selectedNote]);
+  }, [products, selectedNote]);
 
   return (
     <section className="py-16 sm:py-24 bg-white/60 border-y border-luxury-border">

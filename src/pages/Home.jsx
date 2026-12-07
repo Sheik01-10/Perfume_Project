@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
-import { products } from '../data/products';
+import { useProducts } from '../context/ProductContext';
 import { brands } from '../data/brands';
 import { categories } from '../data/categories';
 import { moods } from '../data/moods';
@@ -33,53 +33,34 @@ import { useWishlist } from '../context/WishlistContext';
 import { useCart } from '../context/CartContext';
 import { getAIPersonalizedRecommendations } from '../utils/aiEngine';
 
-// Precomputed static collections (avoids re-filtering on every render)
-const trendingProducts = [
-  ...products.filter((p) => p.price < 1000 && p.featured).slice(0, 3),
-  ...products.filter((p) => p.price >= 1000 && p.price <= 6500 && p.featured).slice(0, 3),
-  ...products.filter((p) => p.price > 6500 && (p.featured || p.bestseller)).slice(0, 2),
-];
-
-const bestsellerProducts = products
-  .filter((p) => p.bestseller)
-  .slice(0, 4);
-
-const luxuryProducts = products
-  .filter((p) => p.category === 'Luxury Perfumes' || p.price > 15000)
-  .slice(0, 4);
-
-const arabicProducts = products
-  .filter((p) => p.category === 'Arabic Perfumes')
-  .slice(0, 4);
-
-const BUDGET_TIERS = [
+const BUDGET_TIER_META = [
   {
     id: 'affordable',
     label: 'Affordable Everyday',
     range: '₹300 – ₹999',
     subtitle: 'Fogg, Denver, Wild Stone, Engage, Bella Vita & Beardo',
-    products: products.filter((p) => p.price >= 300 && p.price <= 999).slice(0, 4),
+    filter: (p) => p.price >= 300 && p.price <= 999,
   },
   {
     id: 'mid-range',
     label: 'Mid-Range Signatures',
     range: '₹1,000 – ₹3,999',
     subtitle: 'Skinn by Titan, Forest Essentials, Lattafa & Rasasi',
-    products: products.filter((p) => p.price >= 1000 && p.price <= 3999).slice(0, 4),
+    filter: (p) => p.price >= 1000 && p.price <= 3999,
   },
   {
     id: 'premium',
     label: 'Premium Designer & Niche',
     range: '₹4,000 – ₹12,000',
     subtitle: 'Bombay Perfumery, Forest Essentials, Versace, YSL & Armani',
-    products: products.filter((p) => p.price >= 4000 && p.price <= 12000).slice(0, 4),
+    filter: (p) => p.price >= 4000 && p.price <= 12000,
   },
   {
     id: 'luxury',
     label: 'High-End Luxury',
     range: '₹12,001+',
     subtitle: 'Dior, Chanel, Tom Ford Private Blend & House of Creed',
-    products: products.filter((p) => p.price > 12000).slice(0, 4),
+    filter: (p) => p.price > 12000,
   },
 ];
 
@@ -284,12 +265,46 @@ const HeroSection = memo(() => {
 HeroSection.displayName = 'HeroSection';
 
 export const Home = () => {
+  const { products } = useProducts();
   const [selectedHomeMood, setSelectedHomeMood] = useState(moods[1]);
   const [brandShowcaseFilter, setBrandShowcaseFilter] = useState('all');
   const [selectedBudgetTierId, setSelectedBudgetTierId] = useState('affordable');
   const { profile } = useUserProfile();
   const { wishlistItems } = useWishlist();
   const { cartItems } = useCart();
+
+  const trendingProducts = useMemo(
+    () => [
+      ...products.filter((p) => p.price < 1000 && p.featured).slice(0, 3),
+      ...products.filter((p) => p.price >= 1000 && p.price <= 6500 && p.featured).slice(0, 3),
+      ...products.filter((p) => p.price > 6500 && (p.featured || p.bestseller)).slice(0, 2),
+    ],
+    [products]
+  );
+
+  const bestsellerProducts = useMemo(
+    () => products.filter((p) => p.bestseller).slice(0, 4),
+    [products]
+  );
+
+  const luxuryProducts = useMemo(
+    () => products.filter((p) => p.category === 'Luxury Perfumes' || p.price > 15000).slice(0, 4),
+    [products]
+  );
+
+  const arabicProducts = useMemo(
+    () => products.filter((p) => p.category === 'Arabic Perfumes').slice(0, 4),
+    [products]
+  );
+
+  const BUDGET_TIERS = useMemo(
+    () =>
+      BUDGET_TIER_META.map((tier) => ({
+        ...tier,
+        products: products.filter(tier.filter).slice(0, 4),
+      })),
+    [products]
+  );
 
   const displayedBrands = useMemo(() => {
     if (brandShowcaseFilter === 'india') return indianBrands;
@@ -299,7 +314,7 @@ export const Home = () => {
 
   const activeBudgetTier = useMemo(
     () => BUDGET_TIERS.find((t) => t.id === selectedBudgetTierId) || BUDGET_TIERS[0],
-    [selectedBudgetTierId]
+    [BUDGET_TIERS, selectedBudgetTierId]
   );
 
   const handleSelectHomeMood = useCallback((m) => {
@@ -318,7 +333,7 @@ export const Home = () => {
         },
         4
       ),
-    [profile, wishlistItems, cartItems]
+    [products, profile, wishlistItems, cartItems]
   );
 
   const moodMatchingProducts = useMemo(() => {
@@ -329,7 +344,7 @@ export const Home = () => {
           p.mood.toLowerCase().includes(selectedHomeMood.name.toLowerCase())
       );
     }).slice(0, 4);
-  }, [selectedHomeMood]);
+  }, [products, selectedHomeMood]);
 
   return (
     <div className="relative isolate home-editorial-canvas overflow-x-clip">

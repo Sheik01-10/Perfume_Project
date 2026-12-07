@@ -11,7 +11,8 @@ import {
   RotateCcw,
   TrendingUp,
 } from 'lucide-react';
-import { products } from '../data/products';
+import { useProducts } from '../context/ProductContext';
+import { useAuth } from '../context/AuthContext';
 import { ProductCard } from '../components/ProductCard';
 import { PriceTrendChart } from '../components/PriceTrendChart';
 import { useUserProfile } from '../context/UserProfileContext';
@@ -23,21 +24,12 @@ import {
   predictPriceTrend,
 } from '../utils/aiEngine';
 
-const productMap = new Map(products.map((p) => [p.id, p]));
-
 export const PersonalizedDashboard = () => {
+  const { products, productMap } = useProducts();
+  const { user: currentUser } = useAuth();
   const { profile, togglePriceAlert, resetProfile } = useUserProfile();
   const { wishlistItems } = useWishlist();
   const { cartItems, showToast } = useCart();
-
-  const currentUser = useMemo(() => {
-    try {
-      const raw = localStorage.getItem('fragrance_hub_user');
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  }, []);
 
   const recommendations = useMemo(
     () =>
@@ -51,17 +43,17 @@ export const PersonalizedDashboard = () => {
         },
         4
       ),
-    [profile, wishlistItems, cartItems]
+    [products, profile, wishlistItems, cartItems]
   );
 
   const skinPicks = useMemo(
     () => getSkinChemistrySuggestions(products, profile.skinProfile, 4),
-    [profile.skinProfile]
+    [products, profile.skinProfile]
   );
 
   const recentlyViewedProducts = useMemo(
     () => profile.recentlyViewedIds.map((id) => productMap.get(id)).filter(Boolean).slice(0, 4),
-    [profile.recentlyViewedIds]
+    [profile.recentlyViewedIds, productMap]
   );
 
   const trackedAlerts = useMemo(() => {
@@ -75,7 +67,7 @@ export const PersonalizedDashboard = () => {
         forecast: predictPriceTrend(product),
         isUserTracked: profile.priceAlerts.includes(product.id),
       }));
-  }, [profile.priceAlerts]);
+  }, [profile.priceAlerts, productMap]);
 
   const dominantFamily =
     profile.quizProfile?.dominantFamily ||

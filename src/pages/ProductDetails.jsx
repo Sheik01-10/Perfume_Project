@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { products } from '../data/products';
+import { useProducts } from '../context/ProductContext';
+import { useAuth } from '../context/AuthContext';
 import { useCartActions } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import { useUserProfile } from '../context/UserProfileContext';
@@ -38,6 +39,8 @@ export const ProductDetails = () => {
   const { productId } = useParams();
   const navigate = useNavigate();
   const lenisRef = useLenis();
+  const { products, loading } = useProducts();
+  const { isAuthenticated } = useAuth();
   const { addToCart, calculateSizePrice, showToast } = useCartActions();
   const { isInWishlist, toggleWishlist } = useWishlist();
   const {
@@ -49,19 +52,19 @@ export const ProductDetails = () => {
   } = useUserProfile();
 
   const product = useMemo(
-    () => products.find((p) => p.id === productId) || products[0],
-    [productId]
+    () => products.find((p) => p.id === productId) || products[0] || null,
+    [products, productId]
   );
 
-  const [prevProductId, setPrevProductId] = useState(product.id);
-  const [selectedSize, setSelectedSize] = useState(product.sizes?.[0] || 100);
+  const [prevProductId, setPrevProductId] = useState(product?.id || '');
+  const [selectedSize, setSelectedSize] = useState(product?.sizes?.[0] || 100);
   const [quantity, setQuantity] = useState(1);
-  const [selectedImage, setSelectedImage] = useState(product.image);
+  const [selectedImage, setSelectedImage] = useState(product?.image || '');
   const [activeTab, setActiveTab] = useState('pyramid');
   const [showPriceChart, setShowPriceChart] = useState(false);
   const [reviewInput, setReviewInput] = useState('');
 
-  if (prevProductId !== product.id) {
+  if (product && prevProductId !== product.id) {
     setPrevProductId(product.id);
     setSelectedImage(product.image);
     setSelectedSize(product.sizes?.[0] || 100);
@@ -69,8 +72,10 @@ export const ProductDetails = () => {
   }
 
   useEffect(() => {
-    recordProductView(product.id);
-  }, [product.id, recordProductView]);
+    if (product?.id) {
+      recordProductView(product.id);
+    }
+  }, [product?.id, recordProductView]);
 
   useEffect(() => {
     const lenis = lenisRef?.current;
@@ -81,20 +86,29 @@ export const ProductDetails = () => {
     }
   }, [productId, lenisRef]);
 
-  const currentPrice = calculateSizePrice(product.price, selectedSize);
-  const currentOriginalPrice = calculateSizePrice(product.originalPrice, selectedSize);
-  const discount = Math.round(((currentOriginalPrice - currentPrice) / currentOriginalPrice) * 100);
-  const isWishlisted = isInWishlist(product.id);
-  const isPriceAlertActive = profile.priceAlerts.includes(product.id);
+  const currentPrice = product ? calculateSizePrice(product.price, selectedSize) : 0;
+  const currentOriginalPrice = product ? calculateSizePrice(product.originalPrice, selectedSize) : 0;
+  const discount =
+    currentOriginalPrice > 0
+      ? Math.round(((currentOriginalPrice - currentPrice) / currentOriginalPrice) * 100)
+      : 0;
+  const isWishlisted = product ? isInWishlist(product.id) : false;
+  const isPriceAlertActive = product ? profile.priceAlerts.includes(product.id) : false;
 
   // AI Engine Computations
-  const priceForecast = useMemo(() => predictPriceTrend(product), [product]);
+  const priceForecast = useMemo(
+    () => (product ? predictPriceTrend(product) : null),
+    [product]
+  );
   const skinCompatibility = useMemo(
-    () => analyzeProductSkinCompatibility(product, profile.skinProfile),
+    () => (product ? analyzeProductSkinCompatibility(product, profile.skinProfile) : null),
     [product, profile.skinProfile]
   );
   const nlpReviewReport = useMemo(
-    () => analyzeProductReviews(product, profile.userReviews?.[product.id] || []),
+    () =>
+      product
+        ? analyzeProductReviews(product, profile.userReviews?.[product.id] || [])
+        : null,
     [product, profile.userReviews]
   );
   const liveDraftSentiment = useMemo(() => {
@@ -103,21 +117,67 @@ export const ProductDetails = () => {
   }, [reviewInput]);
 
   const brandProducts = useMemo(
-    () => products.filter((p) => p.id !== product.id && p.brand === product.brand).slice(0, 4),
-    [product.id, product.brand]
+    () =>
+      product
+        ? products.filter((p) => p.id !== product.id && p.brand === product.brand).slice(0, 4)
+        : [],
+    [products, product]
   );
 
   const aiSimilarProducts = useMemo(
-    () => findSimilarPerfumes(product, products, 4),
-    [product]
+    () => (product ? findSimilarPerfumes(product, products, 4) : []),
+    [product, products]
   );
 
+  if (loading && !product) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 text-center space-y-3">
+        <div className="w-10 h-10 border-2 border-gold border-t-transparent rounded-full animate-spin mx-auto" />
+        <p className="text-sm text-charcoal/60">Loading fragrance details...</p>
+      </div>
+    );
+  }
+
+  if (!product) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-24 text-center space-y-4">
+        <h2 className="font-serif text-2xl font-bold text-charcoal">Perfume Not Found</h2>
+        <Link
+          to="/shop"
+          className="inline-block px-6 py-2.5 bg-charcoal text-ivory text-xs rounded-full"
+        >
+          Back to Shop
+        </Link>
+      </div>
+    );
+  }
+
+  const isOutOfStock = product.inStock === false || product.stock === 0;
+
   const handleAddToCart = () => {
+    if (isOutOfStock) {
+      showToast('This fragrance is currently out of stock.', 'error');
+      return;
+    }
     addToCart(product, selectedSize, quantity, true);
   };
 
   const handleBuyNow = () => {
+    if (isOutOfStock) {
+      showToast('This fragrance is currently out of stock.', 'error');
+      return;
+    }
     addToCart(product, selectedSize, quantity, false);
+    if (!isAuthenticated) {
+      showToast('Please sign in to complete your order.', 'info');
+      navigate('/login', {
+        state: {
+          from: '/checkout',
+          message: 'Please sign in or create an account to proceed with checkout.',
+        },
+      });
+      return;
+    }
     navigate('/checkout');
   };
 
@@ -270,9 +330,22 @@ export const ProductDetails = () => {
                   </>
                 )}
               </div>
-              <p className="text-[11px] text-charcoal/50">
-                Inclusive of all taxes. Free express luxury delivery eligible on this item.
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] text-charcoal/50">
+                  Inclusive of all taxes. Free express luxury delivery eligible on this item.
+                </p>
+                <span
+                  className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                    isOutOfStock
+                      ? 'bg-rose-50 text-rose-700 border-rose-200'
+                      : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  }`}
+                >
+                  {isOutOfStock
+                    ? 'Out of Stock'
+                    : `In Stock${typeof product.stock === 'number' ? ` (${product.stock} available)` : ''}`}
+                </span>
+              </div>
 
               {/* AI Price Trend Bar */}
               <div className="pt-3 border-t border-luxury-border/70 space-y-3">

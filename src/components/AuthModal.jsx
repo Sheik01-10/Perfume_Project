@@ -11,15 +11,21 @@ import {
   Check,
   ArrowRight,
   LogOut,
+  Package,
+  MapPin,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLenis } from '../context/LenisContext';
-import { useCartActions } from '../context/CartContext';
+import { useAuth } from '../context/AuthContext';
+import { useShowToast } from '../context/ToastContext';
 
 const REMEMBER_EMAIL_KEY = 'fragrance_hub_remembered_email';
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export const AuthModal = ({ isOpen, onClose, user, onAuthSuccess, onSignOut }) => {
+export const AuthModal = ({ isOpen, onClose }) => {
+  const { user, login, register, logout } = useAuth();
+  const showToast = useShowToast();
+
   const [mode, setMode] = useState('login'); // 'login' | 'register' | 'forgot'
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState(() => {
@@ -39,14 +45,14 @@ export const AuthModal = ({ isOpen, onClose, user, onAuthSuccess, onSignOut }) =
   });
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
+  const [serverError, setServerError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
 
   const shouldReduceMotion = useReducedMotion();
   const lenisRef = useLenis();
-  const { showToast } = useCartActions();
   const firstInputRef = useRef(null);
 
-  // Prevent background scrolling (native + Lenis) while modal is open
   useEffect(() => {
     if (!isOpen) return undefined;
 
@@ -66,7 +72,6 @@ export const AuthModal = ({ isOpen, onClose, user, onAuthSuccess, onSignOut }) =
     };
   }, [isOpen, lenisRef]);
 
-  // Close modal with Escape key
   useEffect(() => {
     if (!isOpen) return undefined;
 
@@ -84,12 +89,14 @@ export const AuthModal = ({ isOpen, onClose, user, onAuthSuccess, onSignOut }) =
   const switchMode = useCallback((nextMode) => {
     setMode(nextMode);
     setErrors({});
+    setServerError('');
     setStatusMessage('');
     setPassword('');
     setShowPassword(false);
   }, []);
 
   const clearFieldError = (field) => {
+    setServerError('');
     if (errors[field]) {
       setErrors((prev) => {
         const next = { ...prev };
@@ -129,9 +136,10 @@ export const AuthModal = ({ isOpen, onClose, user, onAuthSuccess, onSignOut }) =
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setStatusMessage('');
+    setServerError('');
 
     if (!validateForm()) return;
 
@@ -139,9 +147,9 @@ export const AuthModal = ({ isOpen, onClose, user, onAuthSuccess, onSignOut }) =
 
     if (mode === 'forgot') {
       setStatusMessage(
-        `If an account exists for ${trimmedEmail}, a password reset link has been sent.`
+        `If an account exists for ${trimmedEmail}, password reset instructions have been noted. Please sign in or create a new account.`
       );
-      showToast(`Password reset instructions sent to ${trimmedEmail}`);
+      showToast(`Password reset info noted for ${trimmedEmail}`);
       return;
     }
 
@@ -155,29 +163,34 @@ export const AuthModal = ({ isOpen, onClose, user, onAuthSuccess, onSignOut }) =
       // Ignore storage failures
     }
 
-    const displayName =
-      mode === 'register'
-        ? fullName.trim()
-        : trimmedEmail.split('@')[0].replace(/[._-]+/g, ' ');
+    setSubmitting(true);
+    try {
+      if (mode === 'register') {
+        await register({
+          name: fullName.trim(),
+          email: trimmedEmail,
+          password,
+        });
+      } else {
+        await login({
+          email: trimmedEmail,
+          password,
+        });
+      }
 
-    onAuthSuccess({
-      name: displayName,
-      email: trimmedEmail,
-    });
-
-    showToast(
-      mode === 'register'
-        ? `Welcome to Fragrance Hub, ${displayName}!`
-        : `Welcome back, ${displayName}!`
-    );
-    setPassword('');
-    setErrors({});
-    onClose();
+      setPassword('');
+      setErrors({});
+      setServerError('');
+      onClose();
+    } catch (err) {
+      setServerError(err.message || 'Authentication failed. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleSignOutClick = () => {
-    onSignOut();
-    showToast('You have signed out of Fragrance Hub.');
+    logout();
     switchMode('login');
     onClose();
   };
@@ -253,11 +266,11 @@ export const AuthModal = ({ isOpen, onClose, user, onAuthSuccess, onSignOut }) =
                   </h2>
                   <p className="text-xs sm:text-sm text-charcoal/65 mt-1">
                     {mode === 'login' &&
-                      'Sign in to access your curated scents, wishlist, and personalized matches.'}
+                      'Sign in to access your curated scents, wishlist, and checkout.'}
                     {mode === 'register' &&
                       'Join Fragrance Hub to curate your personal scent collection.'}
                     {mode === 'forgot' &&
-                      'Enter your email address and we will send password reset instructions.'}
+                      'Enter your email address and we will help recover your account.'}
                   </p>
                 </>
               )}
@@ -266,10 +279,10 @@ export const AuthModal = ({ isOpen, onClose, user, onAuthSuccess, onSignOut }) =
             {/* Body */}
             <div className="p-6 sm:p-8">
               {user ? (
-                <div className="space-y-5">
+                <div className="space-y-4">
                   <div className="p-4 rounded-2xl bg-white border border-luxury-border flex items-center gap-3.5 shadow-sm">
-                    <div className="w-11 h-11 rounded-full bg-gold/15 border border-gold/35 flex items-center justify-center text-gold-dark flex-shrink-0">
-                      <User className="w-5 h-5" />
+                    <div className="w-11 h-11 rounded-full bg-gold/15 border border-gold/35 flex items-center justify-center text-gold-dark flex-shrink-0 font-serif font-bold text-base">
+                      {user.name?.charAt(0)?.toUpperCase() || <User className="w-5 h-5" />}
                     </div>
                     <div className="min-w-0">
                       <p className="font-serif text-base font-semibold text-charcoal capitalize truncate">
@@ -278,6 +291,34 @@ export const AuthModal = ({ isOpen, onClose, user, onAuthSuccess, onSignOut }) =
                       <p className="text-xs text-charcoal/60 truncate">{user.email}</p>
                     </div>
                   </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <Link
+                      to="/profile"
+                      onClick={onClose}
+                      className="py-3 px-4 rounded-2xl bg-white hover:border-gold border border-luxury-border text-charcoal text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <User className="w-3.5 h-3.5 text-gold-dark" />
+                      <span>My Profile</span>
+                    </Link>
+                    <Link
+                      to="/profile?tab=orders"
+                      onClick={onClose}
+                      className="py-3 px-4 rounded-2xl bg-white hover:border-gold border border-luxury-border text-charcoal text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <Package className="w-3.5 h-3.5 text-gold-dark" />
+                      <span>My Orders</span>
+                    </Link>
+                  </div>
+
+                  <Link
+                    to="/profile?tab=addresses"
+                    onClick={onClose}
+                    className="w-full py-2.5 px-4 rounded-2xl bg-white hover:border-gold border border-luxury-border text-charcoal text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <MapPin className="w-3.5 h-3.5 text-gold-dark" />
+                    <span>Saved Addresses</span>
+                  </Link>
 
                   <Link
                     to="/dashboard"
@@ -299,6 +340,15 @@ export const AuthModal = ({ isOpen, onClose, user, onAuthSuccess, onSignOut }) =
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} noValidate className="space-y-4">
+                  {serverError && (
+                    <div
+                      role="alert"
+                      className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium"
+                    >
+                      {serverError}
+                    </div>
+                  )}
+
                   {/* Full Name (Create Account only) */}
                   {mode === 'register' && (
                     <div>
@@ -467,41 +517,57 @@ export const AuthModal = ({ isOpen, onClose, user, onAuthSuccess, onSignOut }) =
                   {/* Primary Submit CTA */}
                   <button
                     type="submit"
-                    className="w-full mt-2 py-3.5 px-6 rounded-full bg-charcoal hover:bg-gold text-ivory text-xs uppercase tracking-widest font-semibold shadow-lg transition-colors duration-200 flex items-center justify-center gap-2 group"
+                    disabled={submitting}
+                    className="w-full mt-2 py-3.5 px-6 rounded-full bg-charcoal hover:bg-gold disabled:opacity-60 text-ivory text-xs uppercase tracking-widest font-semibold shadow-lg transition-colors duration-200 flex items-center justify-center gap-2 group"
                   >
                     <span>
-                      {mode === 'login' && 'Login'}
-                      {mode === 'register' && 'Create Account'}
-                      {mode === 'forgot' && 'Send Reset Link'}
+                      {submitting
+                        ? 'Please wait...'
+                        : mode === 'login'
+                        ? 'Login'
+                        : mode === 'register'
+                        ? 'Create Account'
+                        : 'Send Reset Link'}
                     </span>
                     <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                   </button>
 
                   {/* Footer Mode Switcher */}
-                  <div className="pt-4 border-t border-luxury-border/70 text-center text-xs text-charcoal/70">
-                    {mode === 'login' ? (
-                      <>
-                        <span>New to Fragrance Hub? </span>
-                        <button
-                          type="button"
-                          onClick={() => switchMode('register')}
-                          className="font-semibold text-gold-dark hover:text-gold underline underline-offset-4 transition-colors"
-                        >
-                          Create Account
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <span>Already have an account? </span>
-                        <button
-                          type="button"
-                          onClick={() => switchMode('login')}
-                          className="font-semibold text-gold-dark hover:text-gold underline underline-offset-4 transition-colors"
-                        >
-                          Back to Login
-                        </button>
-                      </>
-                    )}
+                  <div className="pt-4 border-t border-luxury-border/70 text-center text-xs text-charcoal/70 space-y-2">
+                    <div>
+                      {mode === 'login' ? (
+                        <>
+                          <span>New to Fragrance Hub? </span>
+                          <button
+                            type="button"
+                            onClick={() => switchMode('register')}
+                            className="font-semibold text-gold-dark hover:text-gold underline underline-offset-4 transition-colors"
+                          >
+                            Create Account
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <span>Already have an account? </span>
+                          <button
+                            type="button"
+                            onClick={() => switchMode('login')}
+                            className="font-semibold text-gold-dark hover:text-gold underline underline-offset-4 transition-colors"
+                          >
+                            Back to Login
+                          </button>
+                        </>
+                      )}
+                    </div>
+                    <div>
+                      <Link
+                        to="/login"
+                        onClick={onClose}
+                        className="text-[11px] text-charcoal/50 hover:text-gold transition-colors"
+                      >
+                        Open full sign-in page →
+                      </Link>
+                    </div>
                   </div>
                 </form>
               )}
